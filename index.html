@@ -1,0 +1,2235 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>心肺復甦紀錄 CPCR Form — UI Mockup v5.7</title>
+<!--
+================================================================================
+  CPCR 表單 UI Mockup  (v5.7)  2026-07-30
+
+  用途：與資訊室溝通「表單應該長什麼樣子」，非正式系統。
+  技術：單一 HTML 檔，無外部相依，離線可開。
+
+  ★★ v5 主要變更：新增第三頁「外傷」模組 ★★
+================================================================================
+
+【0】v5.7 變更
+  ・sustained ROSC 欄位加註小字「(ROSC＝恢復自主循環)」。
+    理由：W-SYS-02 的判讀前提是填表者知道 ROSC 指的是「自主」循環——
+    ECPR 病人由 pump 供應循環，不算 ROSC，所以「死亡=否 + ROSC=否」才成立。
+    這個縮寫不展開，填表者容易把「有循環」誤當成 ROSC 而把此欄填成「是」。
+
+【0】v5.6 變更
+
+  ▍新增 W-SYS-02（跨頁一致性）
+    「是否宣布死亡＝否」＋「sustained ROSC＝否」＋「使用ECPR 未勾」→ 提示。
+    這三欄的組合只有這一種不成立，詳細推導寫在 validate() 該條的註解裡。
+    重點：宣布死亡 與 sustained ROSC 兩欄不可合併或省略——
+    非 ECPR 個案下兩者高度相關，但 ECPR 個案（死亡=否、ROSC=否、勾ECPR）
+    會分岔，合併會讓 ECPR 這一群無法被正確描述。
+
+  ▍Prehospital shockable rhythm 不豁免必填
+    到院方式＝自行就醫 時仍為必填（僅 EMT Arrived Time 豁免）。
+    欄位下方加紅字說明：「自行就醫者填到院第一筆」。
+    → 此欄語意因此擴充為「到院前，或自行就醫者的到院第一筆」，
+       資訊室的欄位說明（PREHOSP_SHOCKABLE）請一併註明。
+
+  ▍檢核總數 56 → 57 條（阻擋 47、提示 10）。
+
+【0】v5.5 變更（第一、二頁必填 ＋ 邏輯修正）
+
+  ▍必填擴充（原本第一頁 0 條、第二頁 4 條，全部集中在第三頁，落差過大）
+    第一頁新增 E-P1-01～16：發生機轉、Cardiac arrest 別、Cardiac arrest time、
+      CPCR started time、Witness、發生地點（含其他說明）、CPCR開始狀況、mRS；
+      OHCA 專屬：到院方式、Bystander CPR、Prehospital shockable rhythm、
+      到ER前airway、EMT Arrived Time、到ER前EtCO2 數值；
+      IHCA 專屬：Initial Rhythm。
+    第二頁新增 E-P2-05～14：到ER時間、停止心臟按摩時間、是否宣布死亡、TTM、
+      Cardiac arrest cause（改為一律必填）、PCPS／PCI／TEE、
+      非死亡個案的 sustained ROSC 與能否遵從指令。
+    新增 W-P1-02：到ER前Initial EtCO2 未選（提示級，可略過）。
+    第三頁本次不動。
+    → 檢核總數 29 → 56 條（阻擋 47：P1×16、P2×14、P3×17；
+       提示 9：P1×2、P2×4、P3×2、SYS×1）。v5.6 再加 W-SYS-02 → 57 條。
+       完全空白的表單一次會跳 14 條阻擋（P1×7、P2×7）。
+
+  ▍控件變更（必填的前提）
+    ・sustained ROSC (>20min)：checkbox → radio（是／否）。
+      checkbox 無法區分「醫師判斷為否」與「還沒填」，不改就無法設必填。
+      「使用ECPR」語意獨立，維持 checkbox 並排。
+      輸出 SUSTAINED_ROSC 由 CB() 改為 YN()，值域仍是 Y／N／null。
+
+  ▍必填的兩個刻意豁免（避免要求填不可能存在的資料）
+    ・EMT Arrived Time：到院方式＝「自行就醫」時免填（沒有 EMS 到場這件事）。
+    ・Cardiac arrest time 的時間欄：勾「時間不確定」時只驗日期。
+
+  ▍邏輯修正
+    ・E-P3-15 的比對字串誤用了簡體寫法的「異常」（U+5F02 U+5E38），
+      與 HTML 的 value「異常」（U+7570 U+5E38）不符
+      → 該條檢核從未觸發過（E 選異常卻不填描述可直接存檔）。已修正。
+    ・對照表下載成 CSV 時雙重轉義：原本 esc(r[3]) 後又整列再 esc 一次，
+      含逗號的自由文字會被包成三層引號。改為整列只 esc 一次。
+    ・W-P3-02 的 selector 寫成 select[name=tr_c_peri]，但 eFAST 心包是 radio
+      → 點該列只跳頁不捲動。已改為 input[name=tr_c_peri]。
+    ・openForm() 換病人時完全不重置表單，且 _deadPrev／_gcsAuto／_unkPrev
+      三個狀態旗標不歸零 → 前一位病人的值會被寫進新病歷。新增 resetForm()。
+      （若要保留殘留以演示「隱藏但保留值」，把 openForm() 內那一行註解掉即可）
+    ・到ER前Initial EtCO2 選「未紀錄」時數值欄仍可填，填了卻被輸出閘門寫成 null
+      → 改為清空並反灰鎖定。
+    ・validate() 與 showErrorBox() 內的中文原本全是 \uXXXX 逃脫碼，
+      資訊室無法閱讀檢核規則 → 已全部還原為明文。
+
+  ▍已知未補（待第三頁改版時處理）
+    ・E-P3-06 到院時 GCS 只抓「填一半」：OHCA 時系統自動帶 E1V1M1 永遠不半，
+      IHCA 時全空也不算半 → 到院時 GCS 目前沒有任何必填保護。
+    ・到院時 SBP／HR／RR／SpO2（僅 IHCA）、D 對光反射左右眼、D 四肢活動、
+      E 體溫，皆無必填檢核。
+
+【0】v5.4 變更（除錯功能）
+  ・存檔檢核全面改寫：validate() 不再回傳 true/false，
+    而是回傳「問題清單」，每筆帶 code / field / msg / sel。
+  ・新增除錯視窗（#errMask）取代 alert()：
+      阻擋級（E）與提示級（W）分區列表格，各自標色
+      每一列可點 → 自動跳頁、捲動到畫面中央、閃黃底兩秒
+      只有 W 時才出現「仍要存檔」按鈕
+  ・錯誤代碼規則：<E|W>-<P1|P2|P3|SYS>-<序號>，詳見 validate() 上方註解。
+    目前共 29 條：阻擋級 21（P2×4、P3×17）、提示級 8（P1×1、P2×4、P3×2、SYS×1）。
+    未填完的外傷空表一次會跳出 10 條阻擋（其餘 11 條是「其他選項未填說明」
+    之類，要先觸發父條件才會出現）。
+
+【0】v5.3 變更（邏輯修正）
+  ・到院時 GCS：OHCA 自動帶入的 E1V1M1，在改選 IHCA 時會清空
+    （舊版會殘留成 GCS=3，且 validate 抓不到）
+  ・宣告死亡 = 是 時，SUSTAINED_ROSC / ECPR_USED 改輸出 null（舊版輸出 N，
+    與檔頭註解不符，且無法與醫師主動回答的 N 區分）
+  ・TTM 改為只有「宣告死亡：是 → 否」的轉換才清空
+    （舊版直接點「否」也會清掉已填的 TTM）
+  ・修正檢核訊息：原本指向不存在的「救護紀錄未載」選項
+
+【0】v5.2 變更
+  ・第二頁「CPCR停止以後，病患是否宣布死亡」= 是 時：
+      sustained ROSC / 使用ECPR / ROSC 後 vital signs / 能否遵從指令
+        → 清空並反灰鎖定，輸出 null
+      TTM → 自動帶「否 → 病人死亡，不執行TTM」並鎖定（保留此資訊）
+      Cardiac arrest cause（死因）→ 維持可填，且改為必填
+      取消「是」→ 全部解鎖並清空，強迫重新判斷
+  ・刻意不鎖：到ER後 initial EtCO2（急救當下量測值，死亡個案的預後指標）、
+    No / Low flow time（自動計算，且停止心臟按摩時間本就不論生死皆必填）
+
+【0】v5.1 變更
+  ・「日常生活功能 (mRS)」由第二頁移到第一頁，接在右上「病患共病」區塊下方
+  ・「病患共病」區塊由 top:112px 上移至 top:14px，與第一列切齊
+  ・輸出欄 MRS_BASELINE 的分組由「第二頁」改為「第一頁」（排在 COMORBIDITY 之後）
+
+【1】分頁結構
+  第一頁、第二頁維持 v3 原樣，新增第三頁「外傷」tab。
+  tab 常駐顯示，依第一頁「發生機轉」切換兩種狀態：
+    發生機轉 = 非外傷 → 灰色停用（class="tab off"），點擊只跳提示並帶回第一頁，
+                        第三頁所有欄位輸出一律 null
+    發生機轉 = 外傷   → 啟用並標紅「●必填」，存檔時強制檢核；
+                        存檔被擋時自動跳到第三頁
+
+【2】顯示條件（class 一覽）
+    grp-ohca / grp-ihca  = 第一頁既有，依 OHCA / IHCA 切換
+    grp-mist             = 外傷（MIST 四列，OHCA 與 IHCA 皆適用）
+    grp-sol              = 外傷 AND OHCA（到院時生命跡象；
+                           IHCA 病人是活著進急診的，此欄無意義）
+  要調整某欄位歸哪一組，直接改該 <div class="row"> 上的 class 即可。
+  第三頁其餘欄位由 applyMech() 統一控制，不需個別掛 class。
+
+【3】第三頁區塊
+    0  重大外傷啟動      五條啟動條件（複選）＋「未達啟動條件」（互斥）
+    1  MIST（到院前）    M 受傷機轉 / I 受傷部位 / S 症狀＋生命徵象 / T 到院前處置
+    2  抵達急診          到院時生命徵象＋GCS；到院時生命跡象（僅 OHCA）
+    3  XABCDE（到院後）  每組「評估 → 處置」兩層，選到異常才展開次層
+    4  急診暫定診斷      十項複選＋補充描述
+    5  離開急診去向      手術室 / 血管攝影室(TAE) / 加護病房 / 急診宣告死亡 / 轉院 / 其他
+
+【4】資料規則（實作要點）
+  ・M 受傷機轉三選一：鈍性外傷 / 爆炸戰傷 / 穿透性外傷
+    （對應第一頁的外傷定義，也對應 Utstein Trauma Template 的 blunt vs penetrating）
+  ・I 受傷部位六區對齊 AIS 身體分區，與外傷登錄勾稽不需轉換
+  ・S 到院前生命徵象採三選一狀態：
+        有紀錄             → 數值欄可填
+        到院前已無生命徵象 → 一鍵清空並反灰鎖定，數值輸出 null（＝確認為無）
+        無到院前紀錄       → 一鍵清空並反灰鎖定，數值輸出 null（＝未知）
+    鎖定範圍含 SBP・HR・RR・SpO2 與 GCS 的 E/V/M；狀態另存 TR_S_VS_STATUS。
+    不自動依 OHCA 勾選——有些 OHCA 是 EMS 到場後才停跳，那組數值最有價值。
+    自行就醫的 IHCA 外傷病人沒有到院前階段，選「無到院前紀錄」即可，
+    不另設「到院方式」欄位。
+  ・GCS 一律填 E / V / M 三分項，總分自動計算；
+    V 可選「T」＝已插管無法評估語言反應，以 1 計並在總分後標 T（例 9T）。
+    存檔檢核：E/V/M 不得只填一半。
+  ・到院時生命徵象：OHCA 依定義為無 → 反灰鎖定、輸出 null，
+    GCS 自動帶 E1V1M1＝3 並鎖定；IHCA 正常開放填寫。
+  ・到院時生命跡象（Signs of life）僅列四項：
+    脈搏與血壓在 OHCA 依定義即為無，不帶資訊故不列。
+    勾「以上皆無」→ 前四項輸出 N（確認為無）；完全未填 → 輸出 null（未評估）。
+    此欄與 D 神經學「不」連動，兩處各自獨立填寫。
+  ・止血帶時間只記到院前上帶那一次，院內延續使用不重複記。
+  ・D 瞳孔對光反射分左眼 / 右眼，皆為下拉（有 / 無）。
+  ・自由文字欄輸出前消毒：| → ／、換行與 Tab → 空白、空字串 → null。
+
+【5】存檔前檢核
+  第一頁（v5.5 起）：發生機轉、Cardiac arrest 別、兩個時間欄、Witness、
+    發生地點、CPCR開始狀況、mRS，及 OHCA／IHCA 各自的專屬欄位皆為阻擋級必填。
+  第二頁（v5.5 起）：到ER時間、停止心臟按摩時間、是否宣布死亡、TTM、死因、
+    PCPS／PCI／TEE 為阻擋級必填；sustained ROSC 與能否遵從指令在「未宣布死亡」時必填。
+  第三頁 —— 阻擋（未修正不得存檔）：
+    ・啟動條件未勾，且未勾「未達啟動條件」
+    ・M 受傷機轉未選
+    ・到院前生命徵象狀態未選
+    ・GCS 的 E/V/M 只填一半
+    ・到院時生命跡象未填（僅 OHCA；此欄事後無法從病歷回溯）
+    ・X / A / B / C 四個評估欄位未判斷
+    ・急診暫定診斷未填、離開急診去向未填
+    ・各處「其他」選項未填說明；有止血帶但未填上帶時間
+  提示（可略過）：
+    ・REBOA 已執行但未啟動 MTP
+    ・急診開胸已執行但 eFAST 心包為「未做」
+    ・去向為「急診宣告死亡」但第二頁「是否宣布死亡」不是「是」
+
+【6】輸出
+  總欄位 113（外傷模組 62 欄）。發生機轉 ≠ 外傷 時，該 62 欄一律輸出 null。
+  三種檢視共用同一份 buildRows()：對照表（資料字典）/ 單行資料 / 文字報告。
+  增刪欄位只要改 buildRows() 內的陣列即可。
+
+================================================================================
+  ── 以下為舊版變更紀錄 ──
+  --------------------------------------------------------------------------
+  v3 變更：
+   A. 第二頁右欄：PCPS / PCI / TEE 三個單層是否欄位
+   B. 輸出空值統一為 null
+   C.「已在 resuscitation 中」與「未在 resuscitation 中」共用同一套精簡欄位
+   D. 條件式隱藏的欄位一律「隱藏但保留值」，不清空
+  --------------------------------------------------------------------------
+  CPCR 表單 UI Mockup  (v2.0)
+  用途：與資訊室溝通「表單應該長什麼樣子」，非正式系統。
+  技術：單一 HTML 檔，無外部相依，離線可開。
+
+  v2 變更：
+   1. 日常生活功能 → 改為 mRS 0–6 下拉，選完即時顯示該分數的完整定義
+   2. 「Cardiac arrest 當下發生場景」改為條件式顯示：
+        (A) OHCA → 到院前全套欄位 + 追加到院方式「消防局119 / 民間救護車 / 自行就醫 / 轉院」
+        (B) IHCA → 精簡版（隱藏所有到院前欄位）
+            只留 Witness(是/否) 與「CPR開始時間」，隱藏所有到院前欄位
+   3. 輸出端 → 改為 pipe (|) 或逗號分隔的「表頭列 + 單行資料列」
+
+  ★ 條件式顯示的實作方式：
+      class="grp-ohca"  = 只有選 OHCA 時顯示
+      class="grp-ihca"  = 只有選 IHCA 時顯示
+      要調整哪個欄位歸哪一組，直接改該 <div class="row"> 上的 class 即可。
+================================================================================
+-->
+<style>
+/* ============================ 樣式 ============================ */
+* { box-sizing: border-box; }
+body { margin:0; padding:12px; background:#808080;
+       font-family:"Microsoft JhengHei","PMingLiU",sans-serif; font-size:14px; }
+.window { max-width:1120px; margin:0 auto 16px; border:2px solid #003399; background:#ECECEC; }
+.titlebar { background:linear-gradient(#0a5fc0,#003f9e); color:#fff; padding:4px 8px;
+            font-size:13px; display:flex; justify-content:space-between; align-items:center; }
+.titlebar .btns span { display:inline-block; width:22px; text-align:center;
+            border:1px solid #7a9ec9; margin-left:2px; background:#dfe9f5; color:#000; }
+
+.toolbar { background:#FBD9A8; padding:4px 6px; text-align:right; border-bottom:1px solid #B8B8B8; }
+.toolbar button { font-family:inherit; font-size:13px; padding:2px 8px; margin-left:4px;
+                  background:#E4E4E4; border:1px solid #808080; cursor:pointer; }
+.toolbar button:hover { background:#f5f5f5; }
+
+.tabs { background:#FBD9A8; padding:0 8px; display:flex; }
+.tab { padding:4px 60px; background:#E0E0E0; border:1px solid #909090; border-bottom:none;
+       border-radius:8px 8px 0 0; margin-right:2px; cursor:pointer; font-size:14px; }
+.tab.off { color:#9a9a9a; background:#D2D2D2; cursor:not-allowed; }
+.tab .req { color:#FF2020; font-weight:bold; margin-left:4px; }
+.tab.active { background:#ECECEC; font-weight:bold; position:relative; top:1px; }
+
+.page { padding:14px 18px; background:#ECECEC; }
+.hidden { display:none !important; }
+
+.row { display:flex; align-items:flex-start; margin-bottom:9px; }
+.lbl { width:240px; min-width:240px; text-align:right; padding-right:8px; color:#0000CD; padding-top:2px; }
+.lbl small { display:block; color:#FF0000; font-size:11px; }
+.fld { flex:1; padding-top:2px; }
+.note { color:#FF0000; font-size:11px; }
+.hint { color:#7a7a7a; font-size:11px; }
+
+label.ck { margin-right:14px; white-space:nowrap; cursor:pointer; }
+input[type=text],input[type=number],input[type=date],select,textarea {
+  font-family:inherit; font-size:13px; border:1px solid #7a7a7a; padding:1px 3px; background:#fff; }
+input.t4,input.n4 { width:62px; }
+input.n6 { width:90px; }
+input.w120 { width:120px; }
+input.w200 { width:200px; }
+input[type=date] { width:132px; }
+input[readonly] { background:#EDEDED; color:#333; }
+
+fieldset { border:1px solid #9a9a9a; padding:6px 8px; margin:0; }
+legend { color:#0000CD; font-size:12px; padding:0 4px; }
+
+.comorbid { position:absolute; right:18px; top:14px; width:300px; }   /* ★ v5.1：往上對齊第一列 */
+.comorbid label { display:inline-block; width:92px; font-size:12px; }
+.page.p1 { position:relative; }
+
+/* 被選中的場景列（模擬原程式反白） */
+/* 場景選項：選中時整列淡藍底 + 左側藍條，不再框住文字 */
+.scene-opt { padding:3px 6px; margin-bottom:3px; border-left:3px solid transparent;
+             border-radius:3px; white-space:nowrap; transition:background .12s; }
+.scene-opt:hover { background:#F2F6FA; }
+.scene-opt.sel { background:#DCEAF7; border-left-color:#0a5fc0; font-weight:bold; }
+/* ★ display:table ＝ 自成一行（不會與下一列並排）＋ 寬度隨內容縮放
+   （用 inline-block 會讓 OHCA / IHCA 兩列在內容變短時擠在同一行） */
+.scene-opt { display:table; }
+.scene-opt.wide { width:auto; padding-right:16px; }
+.scene-opt .sub { margin-left:10px; padding-left:10px; border-left:1px dotted #99a; font-weight:normal; }
+/* 次層選項（Initial rhythm 之下） */
+.sub2 { margin-left:14px; padding-left:10px; border-left:1px dotted #99a; color:#333; }
+
+/* mRS 說明區 */
+#mrsDesc, .defbox { margin-top:5px; padding:6px 9px; background:#F7F7E8; border:1px solid #C8C8A0;
+           font-size:12px; line-height:1.6; max-width:640px; }
+#mrsDesc b { color:#0000CD; }
+.comorbid #mrsDesc { max-width:none; margin-top:4px; }
+.comorbid fieldset { background:#F4F4F4; }
+.defbox b { color:#0000CD; }
+
+.two-col { display:flex; gap:16px; }
+.col-left { flex:1; min-width:0; }
+.col-right { width:300px; }
+.col-right .row .lbl { width:130px; min-width:130px; }
+
+.footbtns { text-align:right; margin-top:10px; }
+.footbtns button { font-family:inherit; font-size:14px; padding:4px 14px; margin-left:6px;
+                   border:1px solid #6a6a6a; cursor:pointer; }
+.btn-temp { background:#C8F0C8; } .btn-save { background:#F5C89A; } .btn-back { background:#F0B8B8; }
+
+.query-head { background:#E4E4E4; padding:10px; border-bottom:1px solid #aaa; }
+.query-head .qrow { display:flex; align-items:center; margin-bottom:4px; }
+.qlbl { background:#000; color:#fff; padding:2px 8px; width:92px; text-align:center;
+        margin-right:6px; font-size:13px; }
+.query-head button { font-family:inherit; font-size:13px; padding:3px 16px; margin-left:6px;
+                     border:1px solid #808080; background:#FFFAA0; cursor:pointer; }
+table.list { width:100%; border-collapse:collapse; background:#fff; }
+table.list th,table.list td { border:1px solid #C0C0C0; padding:4px 6px; font-size:13px; text-align:left; }
+table.list th { background:#F0F0F0; font-weight:normal; }
+table.list tbody tr { cursor:pointer; }
+table.list tbody tr:hover { background:#D6E8FF; }
+
+table.dict { width:100%; border-collapse:collapse; background:#fff; font-size:13px; }
+table.dict th, table.dict td { border:1px solid #C8C8C8; padding:3px 7px; text-align:left; }
+table.dict th { background:#DCEAF7; font-weight:normal; }
+table.dict tr.grp td { background:#4a4a4a; color:#fff; font-weight:bold; padding:3px 7px; }
+table.dict td.idx { width:36px; color:#888; text-align:right; }
+table.dict td.key { font-family:"Consolas","Courier New",monospace; color:#0a5fc0; width:190px; }
+table.dict td.val { font-weight:bold; }
+table.dict td.nul { color:#bbb; }
+#outTable { max-height:520px; overflow:auto; border:1px solid #999; }
+/* ---- 除錯視窗 ---- */
+#errMask { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:9999;
+           display:flex; align-items:center; justify-content:center; }
+#errMask.hidden { display:none; }
+#errBox { background:#ECECEC; border:2px solid #003399; width:min(920px,94vw);
+          max-height:86vh; overflow:auto; padding:0 14px 12px; }
+.eb-head { background:linear-gradient(#0a5fc0,#003f9e); color:#fff; font-size:14px;
+           margin:0 -14px 10px; padding:5px 10px; }
+.eb-sec { font-size:13px; font-weight:bold; margin:10px 0 4px; }
+.eb-sec.eb-e { color:#C00000; }
+.eb-sec.eb-w { color:#B06000; }
+table.ebt { width:100%; border-collapse:collapse; background:#fff; font-size:13px; }
+table.ebt th, table.ebt td { border:1px solid #C8C8C8; padding:4px 7px; text-align:left;
+                             vertical-align:top; }
+table.ebt th { background:#DCEAF7; font-weight:normal; }
+table.ebt tbody tr { cursor:pointer; }
+table.ebt tbody tr:hover { background:#FFF6D0; }
+td.c-code { font-family:"Consolas","Courier New",monospace; font-weight:bold; width:88px;
+            white-space:nowrap; }
+td.c-code.c-e { color:#C00000; }
+td.c-code.c-w { color:#B06000; }
+td.c-pg { width:56px; white-space:nowrap; }
+td.c-fld { width:170px; }
+/* 被點選的欄位閃黃底 */
+.flash { animation: flashbg 2s ease-out; }
+@keyframes flashbg { 0%,45% { background:#FFE873; } 100% { background:transparent; } }
+
+#outputPane textarea { width:100%; height:150px; font-family:"Consolas","Courier New",monospace;
+                       font-size:12px; line-height:1.5; white-space:pre; }
+/* ===== 外傷模組 ===== */
+.tr-sec { background:#4a4a4a; color:#fff; padding:3px 10px; margin:12px 0 8px;
+          font-size:13px; letter-spacing:1px; }
+.tr-sec span { color:#FFE08A; font-size:11px; letter-spacing:0; margin-left:8px; }
+.tr-sub { margin-left:16px; padding-left:10px; border-left:2px solid #9ab; margin-top:4px; }
+.tr-lbl { width:240px; min-width:240px; text-align:right; padding-right:8px;
+          color:#0000CD; padding-top:2px; }
+.tr-lbl small { display:block; color:#FF0000; font-size:11px; }
+/* 固定寬度的選項格 → 讓上下列的選項對齊成欄（第二頁、第三頁共用） */
+label.ck.o2  { display:inline-block; width:62px;  margin-right:0; }
+label.ck.o5  { display:inline-block; width:104px; margin-right:0; }
+label.ck.o7  { display:inline-block; width:132px; margin-right:0; }
+label.ck.o9  { display:inline-block; width:170px; margin-right:0; }
+label.ck.o11 { display:inline-block; width:198px; margin-right:0; }
+.vs { display:inline-block; width:118px; }
+.vs em { font-style:normal; color:#0000CD; display:inline-block; width:44px; }
+.gcsbox { margin-top:5px; }
+.gcsbox em { font-style:normal; color:#0000CD; display:inline-block; width:44px; }
+.gcsbox select { width:46px; }
+.gcsbox label { color:#666; margin:0 2px 0 6px; }
+.dlbl { color:#0000CD; display:inline-block; width:104px; }
+select.lt { width:56px; }
+.eye { color:#0000CD; display:inline-block; width:26px; text-align:right; padding-right:4px; }
+.tr-na { background:#EDEDED !important; color:#999 !important; }
+input.n3 { width:48px; }
+.mockup-flag { background:#FFF8C4; border:1px dashed #C0A000; padding:6px 10px;
+               font-size:12px; color:#6a5500; margin-bottom:10px; }
+</style>
+</head>
+<body>
+
+<!-- ==================== 畫面一：查詢清單 ==================== -->
+<div class="window" id="winQuery">
+  <div class="titlebar"><span>心肺復甦紀錄</span>
+    <span class="btns"><span>—</span><span>□</span><span>✕</span></span></div>
+  <div class="query-head">
+    <div class="qrow">
+      <span class="qlbl">病歷號</span>
+      <input type="text" class="w200"><input type="text" class="w200" style="margin-left:6px">
+      <button onclick="renderList()">查　詢</button>
+      <button onclick="document.querySelectorAll('#listBody input').forEach(c=>c.checked=true)">全　選</button>
+    </div>
+    <div class="qrow"><span class="qlbl">查詢別：</span>
+      <select><option>已確認</option><option>未確認</option><option>全部</option></select>
+      <label class="ck" style="margin-left:24px"><input type="checkbox"> 查詢全部</label></div>
+    <div class="qrow"><span class="qlbl">簽章別：</span>
+      <select><option>未簽＋重簽</option><option>已簽</option><option>全部</option></select>
+      <button style="margin-left:24px;background:#F5C89A" onclick="alert('預覽：本 mockup 以「產生文字檔」代表輸出端')">預　覽</button></div>
+    <div class="qrow"><label class="ck"><input type="checkbox" checked></label>
+      <span class="qlbl">查詢日期：</span>
+      <input type="date" value="2026-07-28"> ～ <input type="date" value="2026-07-29"></div>
+    <div class="qrow"><label class="ck"><input type="checkbox"></label>
+      <span class="qlbl">看診日期：</span>
+      <input type="date" value="2026-07-29"> ～ <input type="date" value="2026-07-29"></div>
+  </div>
+  <div class="mockup-flag">▶ 清單為<b>假病人</b>（模擬急診病歷系統回傳）。點任一列開啟該病人 CPCR 表單，
+    姓名／病歷號／來診時間／急救醫師／主治醫師自動帶入。</div>
+  <table class="list">
+    <thead><tr><th style="width:32px"></th><th>病歷號</th><th>病患姓名</th><th>看診日</th>
+      <th>急救醫師</th><th>主治醫師</th><th>住院醫師</th><th>異動時間</th></tr></thead>
+    <tbody id="listBody"></tbody>
+  </table>
+</div>
+
+<!-- ==================== 畫面二：CPCR 表單 ==================== -->
+<div class="window hidden" id="winForm">
+  <div class="toolbar">
+    <button onclick="alert('急診報告清單（未實作）')">急診報告清單</button>
+    <button onclick="backToList()">查詢清單</button>
+    <button onclick="alert('病歷彙總（未實作）')">病歷彙總</button>
+  </div>
+
+  <div style="background:#DCEAF7;border-bottom:1px solid #9ab;padding:6px 12px;font-size:13px">
+    <b>【自動帶入 / 病歷系統】</b>
+    病歷號 <b id="hChartNo">-</b>　│　姓名 <b id="hName">-</b>　│　
+    來診時間 <b id="hErTime">-</b>　│　急救醫師 <b id="hResDr">-</b>　│　主治醫師 <b id="hAttDr">-</b>
+    <span class="hint">（唯讀，由 HIS 帶入，不開放人工修改）</span>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" id="tab1" onclick="showPage(1)">第一頁</div>
+    <div class="tab" id="tab2" onclick="showPage(2)">第二頁</div>
+    <div class="tab off" id="tab3" onclick="openTrauma()">外傷<span class="req hidden" id="tab3req">●必填</span></div>
+  </div>
+
+  <!-- ---------------- 第一頁 ---------------- -->
+  <div class="page p1" id="page1">
+    <div class="comorbid">
+      <fieldset><legend>病患共病</legend>
+        <label><input type="checkbox" class="cm" value="無"> 無</label>
+        <label><input type="checkbox" class="cm" value="糖尿病"> 糖尿病</label>
+        <label><input type="checkbox" class="cm" value="高血壓"> 高血壓</label>
+        <label><input type="checkbox" class="cm" value="高血脂"> 高血脂</label>
+        <label><input type="checkbox" class="cm" value="癌症"> 癌症</label>
+        <label style="width:150px"><input type="checkbox" class="cm" value="慢性阻塞性肺疾病"> 慢性阻塞性肺疾病</label>
+        <label><input type="checkbox" class="cm" value="氣喘"> 氣喘</label>
+        <label><input type="checkbox" class="cm" value="肝硬化"> 肝硬化</label>
+        <label><input type="checkbox" class="cm" value="腎臟病"> 腎臟病</label>
+        <label style="width:150px"><input type="checkbox" class="cm" value="冠狀動脈疾病"> 冠狀動脈疾病</label>
+        <label><input type="checkbox" id="cm_other"> 其他</label>
+        <input type="text" class="w120" id="cm_other_txt">
+      </fieldset>
+
+      <!-- ★ v5.1：日常生活功能 (mRS) 由第二頁移到此處，接在病患共病下方 -->
+      <fieldset style="margin-top:10px">
+        <legend>日常生活功能 (mRS)</legend>
+        <div class="note" style="font-size:11px;margin-bottom:4px">指本次發病前的基礎功能狀態</div>
+        <select id="s_mrs" style="width:100%" onchange="showMrs()">
+          <option value="">（請選擇 mRS 0–6）</option>
+          <option value="0">mRS 0 — 完全無症狀</option>
+          <option value="1">mRS 1 — 無明顯失能</option>
+          <option value="2">mRS 2 — 輕度失能</option>
+          <option value="3">mRS 3 — 中度失能</option>
+          <option value="4">mRS 4 — 中重度失能</option>
+          <option value="5">mRS 5 — 重度失能</option>
+          <option value="6">mRS 6 — 死亡</option>
+          <option value="U">不詳 / 無法評估</option>
+        </select>
+        <div id="mrsDesc">請選擇分數，此處會顯示該級別的完整定義。</div>
+      </fieldset>
+    </div>
+
+    <div style="max-width:700px">
+
+      <!-- (1) 發生機轉 — 維持原設定 -->
+      <div class="row">
+        <div class="lbl">發生機轉：</div>
+        <div class="fld">
+          <label class="ck"><input type="radio" name="mech" value="非外傷" onchange="applyMech()"> 非外傷</label>
+          <label class="ck"><input type="radio" name="mech" value="外傷" onchange="applyMech()"> 外傷</label>
+          <span class="hint" style="margin-left:8px">選「外傷」後，上方第三頁「外傷」才會啟用，且為<b style="color:#C00">必填</b></span>
+          <div class="defbox">
+            <b>外傷</b>的定義包含：<br>
+            ・鈍性外傷 (Blunt trauma)：車禍、跌落、撞擊、壓砸<br>
+            ・爆炸／戰傷 (Blast and combat injuries)：結合鈍傷＋穿透＋熱傷<br>
+            ・穿透性外傷 (Penetrating trauma)：刺傷、槍傷
+          </div>
+        </div>
+      </div>
+
+      <!-- (2) ★改：Cardiac arrest = OHCA / IHCA（條件式顯示的總開關） -->
+      <div class="row">
+        <div class="lbl">Cardiac arrest：</div>
+        <div class="fld">
+          <div class="scene-opt wide" id="opt_ohca">
+            <label class="ck"><input type="radio" name="camode" value="OHCA" onchange="applyMode()"> OHCA</label>
+            <!-- 只有 OHCA 才出現，且須與上一行同列 -->
+            <span class="grp-ohca-sub sub hidden">
+              <label class="ck"><input type="radio" name="arrive" value="消防局119"> 消防局119</label>
+              <label class="ck"><input type="radio" name="arrive" value="民間救護車"> 民間救護車</label>
+              <label class="ck"><input type="radio" name="arrive" value="自行就醫"> 自行就醫</label>
+              <label class="ck"><input type="radio" name="arrive" value="轉院"> 轉院</label>
+            </span>
+          </div>
+          <div class="scene-opt" id="opt_ihca">
+            <label class="ck"><input type="radio" name="camode" value="IHCA" onchange="applyMode()"> IHCA</label>
+          </div>
+        </div>
+      </div>
+
+      <!-- (3) Cardiac arrest time — 維持原設定 -->
+      <div class="row">
+        <div class="lbl">Cardiac arrest time：</div>
+        <div class="fld">
+          <input type="date" id="f_ca_date"> <input type="text" class="t4" id="f_ca_time" maxlength="4" placeholder="0000">
+          <span class="hint">ex.0000</span>
+          <label class="ck"><input type="checkbox" id="f_ca_unknown" onchange="onUnknownToggle()"> 時間不確定</label>
+          <span class="hint">勾選後時間欄清空並鎖定（日期仍保留）、Witness 自動設為否</span>
+        </div>
+      </div>
+
+      <!-- (4) ★新增：發生地點（取代原本的自由填寫欄）
+           OHCA 與 IHCA 用兩組不同選項，由 applyMode() 切換 -->
+      <div class="row">
+        <div class="lbl">發生地點：</div>
+        <div class="fld">
+          <!-- OHCA 版 -->
+          <div class="grp-ohca">
+            <label class="ck"><input type="radio" name="place" value="Home/Residence" onchange="applyPlace()"> Home / Residence</label>
+            <label class="ck"><input type="radio" name="place" value="Public/Commercial building" onchange="applyPlace()"> Public / Commercial building</label>
+            <div style="margin-top:3px">
+              <label class="ck"><input type="radio" name="place" value="Street/Highway" onchange="applyPlace()"> Street / Highway</label>
+              <label class="ck"><input type="radio" name="place" value="Nursing home" onchange="applyPlace()"> Nursing home</label>
+              <label class="ck"><input type="radio" name="place" value="Health care facility" onchange="applyPlace()"> Health care facility</label>
+            </div>
+            <div style="margin-top:3px">
+              <label class="ck"><input type="radio" name="place" value="Place of recreation" onchange="applyPlace()"> Place of recreation</label>
+              <label class="ck"><input type="radio" name="place" value="Other" onchange="applyPlace()"> Other</label>
+              <input type="text" class="w200 grp-place-other hidden" id="f_place_other" placeholder="請說明">
+            </div>
+          </div>
+          <!-- IHCA 版 -->
+          <div class="grp-ihca hidden">
+            <label class="ck"><input type="radio" name="place_i" value="急救區" onchange="applyPlace()"> 急救區</label>
+            <label class="ck"><input type="radio" name="place_i" value="觀察室" onchange="applyPlace()"> 觀察室</label>
+            <label class="ck"><input type="radio" name="place_i" value="CT room" onchange="applyPlace()"> CT room</label>
+            <label class="ck"><input type="radio" name="place_i" value="放射科" onchange="applyPlace()"> 放射科</label>
+            <label class="ck"><input type="radio" name="place_i" value="其他" onchange="applyPlace()"> 其他</label>
+            <input type="text" class="w200 grp-iplace-other hidden" id="f_iplace_other" placeholder="請說明">
+          </div>
+        </div>
+      </div>
+
+      <!-- (5) ★新增：CPCR開始狀況 -->
+      <div class="row">
+        <div class="lbl">CPCR開始狀況：</div>
+        <div class="fld">
+          <span class="grp-ohca"><label class="ck"><input type="radio" name="cprstart" value="EMT已到場接手"> EMT已到場接手</label></span>
+          <label class="ck"><input type="radio" name="cprstart" value="民眾CPR"> 民眾CPR</label>
+          <label class="ck"><input type="radio" name="cprstart" value="院內醫護CPR"> 院內醫護CPR</label>
+        </div>
+      </div>
+
+      <!-- (6) Witness — 維持原設定 -->
+      <div class="row">
+        <div class="lbl">Witness：<small>(當下是否目擊)</small></div>
+        <div class="fld">
+          <label class="ck"><input type="radio" name="witness" value="是" onchange="applyWitness()"> 是</label>
+          <label class="ck"><input type="radio" name="witness" value="否" onchange="applyWitness()"> 否</label>
+          <!-- ★「Witness 場景：EMT接手後」已依需求刪除 -->
+        </div>
+      </div>
+
+      <!-- (7) Bystander CPR — 維持原設定（OHCA 才顯示） -->
+      <div class="row grp-ohca">
+        <div class="lbl">Bystander CPR：<small>(EMS到達前是否有人壓胸)</small></div>
+        <div class="fld">
+          <label class="ck"><input type="radio" name="bcpr" value="是"> 是</label>
+          <label class="ck"><input type="radio" name="bcpr" value="否"> 否</label>
+        </div>
+      </div>
+
+      <!-- ★改：原 OHCA「Bystander CPR Started Time」與 IHCA「CPR開始時間」已合併為
+           單一常駐欄位，OHCA / IHCA 共用 -->
+      <div class="row">
+        <div class="lbl">CPCR started time：</div>
+        <div class="fld">
+          <input type="date" id="f_cpr_date"> <input type="text" class="t4" id="f_cpr_time" maxlength="4" placeholder="0000">
+          <span class="hint">ex.0000</span>
+          <div class="note" style="margin-top:4px">No flow time (分鐘)：
+            <input type="text" class="n4" id="f_noflow" readonly>
+            <span class="hint">＝ CPCR started time − Cardiac arrest time（自動）</span></div>
+        </div>
+      </div>
+
+      <!-- IHCA 專用：Initial Rhythm -->
+      <div class="row grp-ihca hidden">
+        <div class="lbl">Initial Rhythm：</div>
+        <div class="fld">
+          <label class="ck"><input type="radio" name="rhythm_i" value="PEA"> PEA</label>
+          <label class="ck"><input type="radio" name="rhythm_i" value="Asystole"> Asystole</label>
+          <label class="ck"><input type="radio" name="rhythm_i" value="Pulseless VT"> Pulseless VT</label>
+          <label class="ck"><input type="radio" name="rhythm_i" value="VF"> VF</label>
+          <label class="ck"><input type="radio" name="rhythm_i" value="未紀錄"> 未紀錄</label>
+        </div>
+      </div>
+
+      <!-- (8) EMT Arrived Time — 維持原設定 -->
+      <div class="row grp-ohca">
+        <div class="lbl">EMT Arrived Time：<small>(抵達時間)</small></div>
+        <div class="fld"><input type="date" id="f_emt_date">
+          <input type="text" class="t4" id="f_emt_time" maxlength="4" placeholder="0000"></div>
+      </div>
+
+      <!-- (9) 到ER前airway — 維持原設定 -->
+      <div class="row grp-ohca">
+        <div class="lbl">到ER前airway：</div>
+        <div class="fld">
+          <label class="ck"><input type="radio" name="airway" value="Supraglottic device"> Supraglottic device (LMA, igel)</label>
+          <label class="ck"><input type="radio" name="airway" value="ETT"> ETT</label>
+          <label class="ck"><input type="radio" name="airway" value="nil"> nil</label>
+        </div>
+      </div>
+
+      <!-- (10) ★新增：使用自動給氧機 -->
+      <div class="row grp-ohca">
+        <div class="lbl">使用自動給氧機：</div>
+        <div class="fld">
+          <label class="ck"><input type="radio" name="autovent" value="是"> 是</label>
+          <label class="ck"><input type="radio" name="autovent" value="否"> 否</label>
+        </div>
+      </div>
+
+      <!-- (11) ★改：Prehospital shockable rhythm（取代原 Initial rhythm 兩層） -->
+      <div class="row grp-ohca">
+        <div class="lbl">Prehospital shockable rhythm：</div>
+        <div class="fld">
+          <label class="ck"><input type="radio" name="preshock" value="是"> 是</label>
+          <label class="ck"><input type="radio" name="preshock" value="否"> 否</label>
+          <div class="note" style="margin-top:3px">自行就醫者填到院第一筆</div>
+        </div>
+      </div>
+
+      <!-- (12) 到ER前Initial EtCO2 — 維持原設定 -->
+      <div class="row grp-ohca">
+        <div class="lbl">到ER前Initial EtCO2：</div>
+        <div class="fld">
+          <label class="ck"><input type="radio" name="pre_etco2" value="未紀錄" onchange="applyPreEtco2()"> 未紀錄</label>
+          <label class="ck"><input type="radio" name="pre_etco2" value="有紀錄" onchange="applyPreEtco2()"> 有紀錄</label>
+          <input type="text" class="n4" id="f_pre_etco2_val">
+          <span class="note" id="preEtco2Req">選「有紀錄」須填數值</span>
+        </div>
+      </div>
+
+      <!-- ✂ 已依需求刪除：AED/Monitor use、到院前IV/IO、Initial rhythm(Shockable/Nonshockable
+           及其次層)、到ER前施打Bosmin、Mechanical CPR -->
+    </div>
+
+    <div class="footbtns"><button class="btn-temp" onclick="showPage(2)">下一頁 ▶</button></div>
+  </div>
+
+  <!-- ---------------- 第二頁 ---------------- -->
+  <div class="page hidden" id="page2">
+    <div class="two-col">
+      <div class="col-left">
+        <div class="row">
+          <div class="lbl">到ER時間：</div>
+          <div class="fld"><input type="date" id="s_er_date">
+            <input type="text" class="t4" id="s_er_time" maxlength="4" placeholder="0000">
+            <span class="hint">ex.0000</span></div>
+        </div>
+
+        <div class="row">
+          <div class="lbl">停止心臟按摩時間：<small>(不論(ROSC&gt;20min)或死都需填寫)</small></div>
+          <div class="fld"><input type="date" id="s_stop_date">
+            <input type="text" class="t4" id="s_stop_time" maxlength="4" placeholder="0000"></div>
+        </div>
+
+        <div class="row">
+          <div class="lbl">CPCR停止以後，<br>病患是否宣布死亡：</div>
+          <div class="fld">
+            <label class="ck" style="display:block;margin-bottom:4px"><input type="radio" name="death" value="是" onchange="applyDeath()"> 是
+              <span class="note">(死亡 or ROSC &lt; 20mins)</span></label>
+            <label class="ck" style="display:block"><input type="radio" name="death" value="否" onchange="applyDeath()"> 否
+              <span class="note">(ROSC &gt; 20 mins or 使用ECPR)</span></label>
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="lbl">到ER後 initial EtCO2 (mmHg)：<small>(若IHCA，為心跳停止後第一筆，限五字)</small></div>
+          <div class="fld"><input type="text" class="n6" id="s_etco2" maxlength="5">
+            <!-- ★「到ER後EKG（有pulse/無pulse）」已依需求刪除 --></div>
+        </div>
+
+        <div class="row">
+          <div class="lbl">sustained ROSC (&gt; 20min)：<small>(ROSC＝恢復自主循環)<br>(ROSC&lt;20mins，後續的CPCR算是同一次急救。)<br>(ROSC&gt;20mins，後續又需要CPCR算是不同次的cardiac arrest。)</small></div>
+          <div class="fld">
+            <!-- ★ v5.5：原為 checkbox，無法區分「醫師判斷為否」與「還沒填」，
+                 要設必填就必須是 radio。「使用ECPR」語意獨立，維持 checkbox。 -->
+            <label class="ck"><input type="radio" name="rosc" value="是"> 是</label>
+            <label class="ck"><input type="radio" name="rosc" value="否"> 否</label>
+            <label class="ck" style="margin-left:20px"><input type="checkbox" id="s_ecpr"> 使用ECPR</label>
+            <!-- 注意：本欄與右欄「是否啟動PCPS」意義不同，兩者並存 -->
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="lbl">No flow time (分鐘)：</div>
+          <div class="fld"><input type="text" class="n4" id="s_noflow" readonly>
+            <span style="color:#0000CD;margin-left:16px">Low flow time (分鐘)：</span>
+            <input type="text" class="n4" id="s_lowflow" readonly>
+            <div class="note" style="font-size:11px">
+              No flow ＝ CPCR started time − Cardiac arrest time（自動）　│　
+              Low flow ＝ 停止心臟按摩時間 − CPCR started time（自動）</div></div>
+        </div>
+
+        <div class="row">
+          <div class="lbl">sustained ROSC 後的 vital signs：</div>
+          <div class="fld">
+            <span class="vs"><em>BT</em><input type="text" class="n3" id="s_bt"></span>
+            <span class="vs"><em>Pulse</em><input type="text" class="n3" id="s_pulse"></span>
+            <span class="vs"><em>BP</em><input type="text" class="n3" id="s_bp"></span>
+            <span class="vs"><em>EtCO2</em><input type="text" class="n3" id="s_vs_etco2"></span>
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="lbl">能否遵從指令：</div>
+          <div class="fld">
+            <label class="ck"><input type="radio" name="obey" value="是"> 是</label>
+            <label class="ck"><input type="radio" name="obey" value="否"> 否</label>
+            <!-- ★「到院後是否有IO」已依需求刪除 -->
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="lbl">TTM：</div>
+          <div class="fld">
+            <label class="ck"><input type="radio" name="ttm" value="是" onchange="applyTTM()"> 是</label>
+            <label class="ck"><input type="radio" name="ttm" value="否" onchange="applyTTM()"> 否</label>
+            <!-- 選「否」才展開未執行原因 -->
+            <div class="grp-ttm-no hidden" style="margin-top:4px">
+              <label class="ck" style="display:block">└ <input type="radio" name="ttm_no" value="病人可遵從指令，無須執行TTM" onchange="applyTTM()"> 病人可遵從指令，無須執行TTM</label>
+              <label class="ck" style="display:block">└ <input type="radio" name="ttm_no" value="直上心導管室，不於急診執行TTM" onchange="applyTTM()"> 直上心導管室，不於急診執行TTM</label>
+              <label class="ck" style="display:block">└ <input type="radio" name="ttm_no" value="已使用ECPR，不於急診執行TTM" onchange="applyTTM()"> 已使用ECPR，不於急診執行TTM</label>
+              <label class="ck" style="display:block">└ <input type="radio" name="ttm_no" value="病人死亡，不執行TTM" onchange="applyTTM()"> 病人死亡，不執行TTM</label>
+              <label class="ck" style="display:block">└ <input type="radio" name="ttm_no" value="病人符合Exclusion criteria，不執行TTM" onchange="applyTTM()"> 病人符合Exclusion criteria，不執行TTM</label>
+              <!-- 選 Exclusion criteria 才展開 -->
+              <div class="grp-ttm-excl hidden" style="margin-left:22px;margin-top:3px">
+                <label class="ck">　└ <input type="radio" name="ttm_excl" value="&lt;18 y/o" onchange="applyTTM()"> &lt;18 y/o</label>
+                <label class="ck"><input type="radio" name="ttm_excl" value="末期病人" onchange="applyTTM()"> 末期病人</label>
+                <label class="ck"><input type="radio" name="ttm_excl" value="家屬拒絕" onchange="applyTTM()"> 家屬拒絕</label>
+                <label class="ck"><input type="radio" name="ttm_excl" value="急救前即存在極重度認知或日常生活失能" onchange="applyTTM()"> 急救前即存在極重度認知或日常生活失能</label>
+                <label class="ck"><input type="radio" name="ttm_excl" value="其他" onchange="applyTTM()"> 其他</label>
+                <input type="text" class="w200 grp-ttm-excl-other hidden" id="f_ttm_excl_other"
+                       placeholder="必填：請說明原因">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="lbl">Cardiac arrest cause：<small class="grp-death-cause hidden">病人已宣布死亡，<br>此欄必填</small></div>
+          <div class="fld">
+            <label class="ck" style="display:block"><input type="radio" name="cause" value="Presumed cardiac etiology" onchange="applyCause()"> Presumed cardiac etiology</label>
+            <label class="ck" style="display:block"><input type="radio" name="cause" value="Respiratory/Asphyxia" onchange="applyCause()"> Respiratory / Asphyxia</label>
+            <label class="ck" style="display:block"><input type="radio" name="cause" value="Drug overdose" onchange="applyCause()"> Drug overdose</label>
+            <label class="ck" style="display:block"><input type="radio" name="cause" value="Drowning/Submersion" onchange="applyCause()"> Drowning / Submersion</label>
+            <label class="ck" style="display:block"><input type="radio" name="cause" value="Exsanguination/Hemorrhage" onchange="applyCause()"> Exsanguination / Hemorrhage</label>
+            <div>
+              <label class="ck"><input type="radio" name="cause" value="Other" onchange="applyCause()"> Other</label>
+              <input type="text" class="w200 grp-cause-other hidden" id="f_cause_other"
+                     placeholder="必填：請說明原因">
+            </div>
+            <div class="defbox">
+              * an arrest is presumed to be of cardiac etiology unless it is clearly
+              documented otherwise
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-right">
+        <!-- ★改版：原 A-Line 群組（置放/成功/DBP>35）與 TEE 群組
+             （執行/成功置放/開單上傳/位置調整/對診斷有幫助/初步診斷）全部刪除，
+             改為以下三個單層是否欄位 -->
+        <div class="row"><div class="lbl">是否啟動PCPS：</div><div class="fld">
+          <label class="ck"><input type="radio" name="pcps" value="是"> 是</label>
+          <label class="ck"><input type="radio" name="pcps" value="否"> 否</label></div></div>
+
+        <div class="row"><div class="lbl">是否執行PCI：</div><div class="fld">
+          <label class="ck"><input type="radio" name="pci" value="是"> 是</label>
+          <label class="ck"><input type="radio" name="pci" value="否"> 否</label></div></div>
+
+        <div class="row"><div class="lbl">是否執行TEE：</div><div class="fld">
+          <label class="ck"><input type="radio" name="tee" value="是"> 是</label>
+          <label class="ck"><input type="radio" name="tee" value="否"> 否</label></div></div>
+
+        <fieldset style="margin-top:8px">
+          <legend>補充說明 (限120字)　<span id="cntRemark" style="color:#000">0</span></legend>
+          <div class="note" style="font-size:11px">ex.<br>發生機轉，可額外補充說明<br>
+            第二次後的 CPCR 紀錄，請紀錄於此<br>TTM 的 exclusion criteria</div>
+          <textarea id="s_remark" maxlength="120" rows="5" style="width:100%"></textarea>
+        </fieldset>
+      </div>
+    </div>
+
+    <div class="footbtns">
+      <button class="btn-temp" onclick="alert('暫存（mockup 未接資料庫）')">暫　存</button>
+      <button class="btn-save" onclick="generateText()">存　檔（產生輸出檔）</button>
+      <button class="btn-back" onclick="backToList()">返　回</button>
+    </div>
+  </div>
+
+  <!-- ---------------- 第三頁：外傷（只有 發生機轉=外傷 才出現） ---------------- -->
+  <div class="page hidden" id="page3">
+    <div class="mockup-flag">▶ 本頁<b>只給外傷個案</b>。發生機轉選「非外傷」時整頁隱藏，
+      且所有欄位輸出一律寫 <b>null</b>。MIST 區塊 <b>OHCA／IHCA 皆適用</b>；
+      「到院時生命跡象」僅 <b>OHCA</b> 顯示。</div>
+
+    <div style="max-width:860px">
+
+      <!-- ===== 0. 重大外傷啟動 ===== -->
+      <div class="tr-sec">0　重大外傷啟動<span>符合任一條即啟動；請依院內分流標準勾選</span></div>
+      <div class="row">
+        <div class="tr-lbl">啟動條件：</div>
+        <div class="fld">
+          <label class="ck"><input type="checkbox" class="tr_act" value="生命徵象異常" onchange="applyAct()"> 生命徵象異常</label>
+          <label class="ck"><input type="checkbox" class="tr_act" value="頭頸胸腹四肢重大創傷" onchange="applyAct()"> 頭／頸／胸／腹／四肢重大創傷</label>
+          <div style="margin-top:3px">
+            <label class="ck"><input type="checkbox" class="tr_act" value="嚴重受傷機轉" onchange="applyAct()"> 嚴重受傷機轉</label>
+            <label class="ck"><input type="checkbox" class="tr_act" value="特殊族群" onchange="applyAct()"> 特殊族群（兒童／老人／孕婦）</label>
+            <label class="ck"><input type="checkbox" class="tr_act" value="到院前已輸血" onchange="applyAct()"> 到院前已輸血</label>
+          </div>
+          <div style="margin-top:4px">
+            <label class="ck"><input type="checkbox" id="tr_act_no" onchange="applyAct()"> 未達啟動條件</label>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== 1. MIST ===== -->
+      <div class="tr-sec grp-mist">1　MIST（到院前）<span>OHCA／IHCA 皆適用</span></div>
+
+      <div class="row grp-mist">
+        <div class="tr-lbl">M 受傷機轉：</div>
+        <div class="fld">
+          <label class="ck o11"><input type="radio" name="tr_m" value="鈍性外傷"> 鈍性外傷 (Blunt)</label>
+          <label class="ck o11"><input type="radio" name="tr_m" value="爆炸/戰傷"> 爆炸／戰傷 (Blast)</label>
+          <label class="ck o11"><input type="radio" name="tr_m" value="穿透性外傷"> 穿透性外傷 (Penetrating)</label>
+          <div class="defbox">
+            ・<b>鈍性外傷</b> (Blunt trauma)：車禍、跌落、撞擊、壓砸<br>
+            ・<b>爆炸／戰傷</b> (Blast and combat injuries)：結合鈍傷＋穿透＋熱傷<br>
+            ・<b>穿透性外傷</b> (Penetrating trauma)：刺傷、槍傷
+          </div>
+        </div>
+      </div>
+
+      <div class="row grp-mist">
+        <div class="tr-lbl">I 受傷部位：<small>(可複選)</small></div>
+        <div class="fld">
+          <label class="ck o5"><input type="checkbox" class="tr_i" value="頭頸"> 頭頸</label>
+          <label class="ck o5"><input type="checkbox" class="tr_i" value="顏面"> 顏面</label>
+          <label class="ck o5"><input type="checkbox" class="tr_i" value="胸"> 胸</label>
+          <label class="ck o5"><input type="checkbox" class="tr_i" value="腹"> 腹</label>
+          <label class="ck o5"><input type="checkbox" class="tr_i" value="骨盆及四肢"> 骨盆及四肢</label>
+          <label class="ck o5"><input type="checkbox" class="tr_i" value="體表"> 體表</label>
+        </div>
+      </div>
+
+      <div class="row grp-mist">
+        <div class="tr-lbl">S 主訴症狀：<small>(Symptoms)</small></div>
+        <div class="fld"><input type="text" id="tr_s_sx" style="width:420px" placeholder="病人／旁人陳述的主訴，選填"></div>
+      </div>
+
+      <div class="row grp-mist">
+        <div class="tr-lbl">S 到院前生命徵象：<small>(Signs，介入前第一組)</small></div>
+        <div class="fld">
+          <div style="margin-bottom:5px">
+            <label class="ck o5"><input type="radio" name="tr_s_vs_st" value="有紀錄" onchange="applyMist()"> 有紀錄</label>
+            <label class="ck o9"><input type="radio" name="tr_s_vs_st" value="到院前已無生命徵象" onchange="applyMist()"> 到院前已無生命徵象</label>
+            <label class="ck o7"><input type="radio" name="tr_s_vs_st" value="無到院前紀錄" onchange="applyMist()"> 無到院前紀錄</label>
+          </div>
+          <span class="vs"><em>SBP</em><input type="text" class="n3 tr_s_vs" id="tr_s_sbp"></span>
+          <span class="vs"><em>HR</em><input type="text" class="n3 tr_s_vs" id="tr_s_hr"></span>
+          <span class="vs"><em>RR</em><input type="text" class="n3 tr_s_vs" id="tr_s_rr"></span>
+          <span class="vs"><em>SpO2</em><input type="text" class="n3 tr_s_vs" id="tr_s_spo2"></span>
+          <div class="gcsbox"><em>GCS</em>
+            <label>E</label><select class="gcs tr_s_vs" id="tr_s_gcs_e" onchange="calcGCS()"></select>
+            <label>V</label><select class="gcs tr_s_vs" id="tr_s_gcs_v" onchange="calcGCS()"></select>
+            <label>M</label><select class="gcs tr_s_vs" id="tr_s_gcs_m" onchange="calcGCS()"></select>
+            <label>＝</label><input type="text" class="n3" id="tr_s_gcs_total" readonly>
+          </div>
+        </div>
+      </div>
+
+      <div class="row grp-mist">
+        <div class="tr-lbl">T 到院前處置：<small>(可複選)</small></div>
+        <div class="fld">
+          <label class="ck o5"><input type="checkbox" class="tr_t" id="tr_t_collar" value="頸圈"> 頸圈</label>
+          <label class="ck o5"><input type="checkbox" class="tr_t" id="tr_t_iv" value="IV/IO"> IV／IO</label>
+          <label class="ck o5"><input type="checkbox" class="tr_t" id="tr_t_o2" value="給氧" onchange="applyMist()"> 給氧</label>
+          <span class="grp-t-o2 hidden sub2">
+            <label class="ck"><input type="radio" name="tr_t_o2way" value="mask"> mask</label>
+            <label class="ck"><input type="radio" name="tr_t_o2way" value="BVM"> BVM</label>
+            <label class="ck"><input type="radio" name="tr_t_o2way" value="i-gel"> i-gel</label>
+          </span>
+          <div style="margin-top:4px">
+            <label class="ck o5"><input type="checkbox" class="tr_t" id="tr_t_tq" value="止血帶" onchange="applyMist()"> 止血帶</label>
+            <span class="grp-t-tq hidden sub2">上止血帶時間
+              <input type="text" class="t4" id="tr_t_tqtime" maxlength="4" placeholder="0000">
+              <span class="note">必填</span>            </span>
+          </div>
+          <div style="margin-top:4px">
+            <span class="dlbl" style="width:44px">特殊</span>
+            <label class="ck o5"><input type="checkbox" class="tr_t" id="tr_t_blood" value="輸血"> 輸血</label>
+            <label class="ck o5"><input type="checkbox" class="tr_t" id="tr_t_txa" value="TXA"> TXA</label>
+            <label class="ck o5"><input type="checkbox" class="tr_t" id="tr_t_needle" value="針刺減壓"> 針刺減壓</label>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== 2. 抵達急診 ===== -->
+      <div class="tr-sec">2　抵達急診<span>到院當下的第一組評估</span></div>
+
+      <div class="row">
+        <div class="tr-lbl">到院時生命徵象：</div>
+        <div class="fld">
+          <span class="vs"><em>SBP</em><input type="text" class="n3 tr_ed_vs" id="tr_ed_sbp"></span>
+          <span class="vs"><em>HR</em><input type="text" class="n3 tr_ed_vs" id="tr_ed_hr"></span>
+          <span class="vs"><em>RR</em><input type="text" class="n3 tr_ed_vs" id="tr_ed_rr"></span>
+          <span class="vs"><em>SpO2</em><input type="text" class="n3 tr_ed_vs" id="tr_ed_spo2"></span>
+          <div class="gcsbox"><em>GCS</em>
+            <label>E</label><select class="gcs edgcs" id="tr_ed_gcs_e" onchange="calcGCS()"></select>
+            <label>V</label><select class="gcs edgcs" id="tr_ed_gcs_v" onchange="calcGCS()"></select>
+            <label>M</label><select class="gcs edgcs" id="tr_ed_gcs_m" onchange="calcGCS()"></select>
+            <label>＝</label><input type="text" class="n3" id="tr_ed_gcs_total" readonly>
+          </div>
+          <div class="hint grp-ohca-na" style="margin-top:3px;color:#C00">
+            OHCA：依定義到院時無生命徵象 → 上列鎖定並輸出 null；GCS 自動帶 E1V1M1＝3 並鎖定
+          </div>
+        </div>
+      </div>
+
+      <div class="row grp-sol">
+        <div class="tr-lbl">到院時生命跡象：<small>(Signs of life，<br>僅 OHCA；事後無法回溯)</small></div>
+        <div class="fld">
+          <label class="ck o7"><input type="checkbox" class="tr_sol" value="瞳孔對光反射" onchange="applySol()"> 瞳孔對光反射</label>
+          <label class="ck o7"><input type="checkbox" class="tr_sol" value="自主呼吸動作" onchange="applySol()"> 自主呼吸動作</label>
+          <label class="ck o7"><input type="checkbox" class="tr_sol" value="心電活性" onchange="applySol()"> 心電活性</label>
+          <label class="ck o7"><input type="checkbox" class="tr_sol" value="肢體活動" onchange="applySol()"> 肢體活動</label>
+          <label class="ck"><input type="checkbox" id="tr_sol_none" onchange="applySol()"> <b>以上皆無</b></label>
+        </div>
+      </div>
+
+      <!-- ===== 3. XABCDE ===== -->
+      <div class="tr-sec">3　XABCDE（到院後）<span>每組先判斷，異常才展開處置</span></div>
+
+      <div class="row">
+        <div class="tr-lbl">X 有無明顯外出血：</div>
+        <div class="fld">
+          <label class="ck o2"><input type="radio" name="tr_x" value="有" onchange="applyXABCDE()"> 有</label>
+          <label class="ck o2"><input type="radio" name="tr_x" value="無" onchange="applyXABCDE()"> 無</label>
+          <div class="grp-x hidden tr-sub">
+            <label class="ck"><input type="checkbox" class="tr_x_tx" value="止血帶延續使用"> 止血帶延續使用</label>
+            <label class="ck"><input type="checkbox" class="tr_x_tx" value="急診新上止血帶"> 急診新上止血帶</label>
+            <label class="ck"><input type="checkbox" class="tr_x_tx" value="加壓包紮"> 加壓包紮</label>
+          </div>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="tr-lbl">A 呼吸道是否順暢：</div>
+        <div class="fld">
+          <label class="ck o2"><input type="radio" name="tr_a" value="是" onchange="applyXABCDE()"> 是</label>
+          <label class="ck o2"><input type="radio" name="tr_a" value="否" onchange="applyXABCDE()"> 否</label>
+          <div class="grp-a hidden tr-sub">建立進階氣道：
+            <label class="ck"><input type="radio" name="tr_a_tx" value="ETT" onchange="applyXABCDE()"> ETT</label>
+            <label class="ck"><input type="radio" name="tr_a_tx" value="環甲膜切開術" onchange="applyXABCDE()"> 環甲膜切開術 (cricothyroidotomy)</label>
+            <label class="ck"><input type="radio" name="tr_a_tx" value="其他" onchange="applyXABCDE()"> 其他</label>
+            <input type="text" class="w200 grp-a-other hidden" id="tr_a_other" placeholder="必填：請說明">
+          </div>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="tr-lbl">B 通氣是否順暢：</div>
+        <div class="fld">
+          <label class="ck o2"><input type="radio" name="tr_b" value="是" onchange="applyXABCDE()"> 是</label>
+          <label class="ck o2"><input type="radio" name="tr_b" value="否" onchange="applyXABCDE()"> 否</label>
+          <div class="grp-b hidden tr-sub">
+            <div>
+              <label class="ck"><input type="checkbox" id="tr_b_needle" onchange="applyXABCDE()"> 針刺減壓</label>
+              <span class="grp-b-needle hidden sub2">
+                <label class="ck"><input type="radio" name="tr_b_needle_side" value="左"> 左</label>
+                <label class="ck"><input type="radio" name="tr_b_needle_side" value="右"> 右</label>
+                <label class="ck"><input type="radio" name="tr_b_needle_side" value="雙側"> 雙側</label>
+              </span>
+            </div>
+            <div style="margin-top:3px">
+              <label class="ck"><input type="checkbox" id="tr_b_finger" onchange="applyXABCDE()"> 指式胸廓造口 (finger thoracostomy)</label>
+              <span class="grp-b-finger hidden sub2">
+                <label class="ck"><input type="radio" name="tr_b_finger_side" value="左"> 左</label>
+                <label class="ck"><input type="radio" name="tr_b_finger_side" value="右"> 右</label>
+                <label class="ck"><input type="radio" name="tr_b_finger_side" value="雙側"> 雙側</label>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="tr-lbl">C 循環是否足夠：</div>
+        <div class="fld">
+          <label class="ck o2"><input type="radio" name="tr_c" value="是" onchange="applyXABCDE()"> 是</label>
+          <label class="ck o2"><input type="radio" name="tr_c" value="否" onchange="applyXABCDE()"> 否</label>
+          <div class="grp-c hidden tr-sub">
+            <div style="margin-bottom:4px">eFAST：
+              <span style="color:#0000CD">心包</span>
+              <label class="ck"><input type="radio" name="tr_c_peri" value="異常"> 異常</label>
+              <label class="ck"><input type="radio" name="tr_c_peri" value="正常"> 正常</label>
+              <label class="ck"><input type="radio" name="tr_c_peri" value="未做"> 未做</label>
+              　<span style="color:#0000CD">腹腔</span>
+              <label class="ck"><input type="radio" name="tr_c_abd" value="異常"> 異常</label>
+              <label class="ck"><input type="radio" name="tr_c_abd" value="正常"> 正常</label>
+              <label class="ck"><input type="radio" name="tr_c_abd" value="未做"> 未做</label>
+              　<span style="color:#0000CD">胸腔</span>
+              <label class="ck"><input type="radio" name="tr_c_tho" value="異常"> 異常</label>
+              <label class="ck"><input type="radio" name="tr_c_tho" value="正常"> 正常</label>
+              <label class="ck"><input type="radio" name="tr_c_tho" value="未做"> 未做</label>
+            </div>
+            <div>
+              <label class="ck"><input type="checkbox" id="tr_c_mtp" value="啟動MTP"> 啟動 MTP</label>
+              <label class="ck"><input type="checkbox" id="tr_c_thora" value="急診開胸"> 急診開胸 (resuscitative thoracotomy)</label>
+              <label class="ck"><input type="checkbox" id="tr_c_reboa" onchange="applyXABCDE()"> REBOA</label>
+              <span class="grp-c-reboa hidden sub2">
+                <label class="ck"><input type="radio" name="tr_c_reboa_zone" value="Zone 1"> Zone 1</label>
+                <label class="ck"><input type="radio" name="tr_c_reboa_zone" value="Zone 2"> Zone 2</label>
+                <label class="ck"><input type="radio" name="tr_c_reboa_zone" value="Zone 3"> Zone 3</label>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="tr-lbl">D 神經學：</div>
+        <div class="fld">
+          <span class="dlbl">瞳孔大小</span>
+          <span class="eye">左</span><input type="text" class="n3" id="tr_d_pl"> mm
+          <span class="eye">右</span><input type="text" class="n3" id="tr_d_pr"> mm
+          <div style="margin-top:4px">
+            <span class="dlbl">對光反射</span>
+            <span class="eye">左</span><select class="lt" id="tr_d_light_l">
+              <option value=""></option><option value="有">有</option><option value="無">無</option></select>
+            <span class="eye">右</span><select class="lt" id="tr_d_light_r">
+              <option value=""></option><option value="有">有</option><option value="無">無</option></select>
+          </div>
+          <div style="margin-top:3px">
+            <span class="dlbl">四肢活動</span>
+            <label class="ck o2"><input type="radio" name="tr_d_move" value="有"> 有</label>
+            <label class="ck o2"><input type="radio" name="tr_d_move" value="無"> 無</label>
+          </div>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="tr-lbl">E 暴露／體溫：</div>
+        <div class="fld">
+          <span class="dlbl">體溫</span><input type="text" class="n3" id="tr_e_temp"> ℃
+          <div style="margin-top:4px">
+            <span class="dlbl">四肢及背部外觀</span>
+            <label class="ck o2"><input type="radio" name="tr_e_exam" value="正常" onchange="applyXABCDE()"> 正常</label>
+            <label class="ck o2"><input type="radio" name="tr_e_exam" value="異常" onchange="applyXABCDE()"> 異常</label>
+            <input type="text" class="w200 grp-e-abn hidden" id="tr_e_note" placeholder="必填：請描述">
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== 4. 診斷 ===== -->
+      <div class="tr-sec">4　急診暫定診斷<span>離開急診當下的判斷，非出院診斷</span></div>
+      <div class="row">
+        <div class="tr-lbl">主要傷害診斷：<small>(可複選)</small></div>
+        <div class="fld">
+          <label class="ck" style="display:block"><input type="checkbox" class="tr_dx" value="顱腦損傷"> 顱腦損傷（含顱內出血）</label>
+          <label class="ck" style="display:block"><input type="checkbox" class="tr_dx" value="頸椎/脊髓損傷"> 頸椎／脊髓損傷</label>
+          <label class="ck" style="display:block"><input type="checkbox" class="tr_dx" value="胸腔損傷"> 胸腔損傷（血胸／氣胸／肺挫傷／連枷胸）</label>
+          <label class="ck" style="display:block"><input type="checkbox" class="tr_dx" value="心臟或大血管損傷"> 心臟或大血管損傷</label>
+          <label class="ck" style="display:block"><input type="checkbox" class="tr_dx" value="腹腔臟器損傷/腹內出血"> 腹腔臟器損傷／腹內出血</label>
+          <label class="ck" style="display:block"><input type="checkbox" class="tr_dx" value="骨盆骨折併出血"> 骨盆骨折併出血</label>
+          <label class="ck" style="display:block"><input type="checkbox" class="tr_dx" value="四肢或周邊血管損傷併大出血"> 四肢或周邊血管損傷併大出血</label>
+          <label class="ck" style="display:block"><input type="checkbox" class="tr_dx" value="燒傷/吸入性傷害"> 燒傷／吸入性傷害</label>
+          <label class="ck" style="display:block"><input type="checkbox" class="tr_dx" value="窒息/縊頸/溺水"> 窒息／縊頸／溺水</label>
+          <div>
+            <label class="ck"><input type="checkbox" id="tr_dx_other" onchange="applyDx()"> 其他</label>
+            <input type="text" class="w200 grp-dx-other hidden" id="tr_dx_other_txt" placeholder="必填：請說明">
+          </div>
+        </div>
+      </div>
+      <div class="row">
+        <div class="tr-lbl">診斷補充描述：</div>
+        <div class="fld">
+          <input type="text" id="tr_dx_text" maxlength="100" style="width:480px" placeholder="選填，限100字">
+        </div>
+      </div>
+
+      <!-- ===== 5. 離開急診去向 ===== -->
+      <div class="tr-sec">5　離開急診去向</div>
+      <div class="row">
+        <div class="tr-lbl">Disposition：</div>
+        <div class="fld">
+          <label class="ck"><input type="radio" name="tr_disp" value="手術室" onchange="applyDx()"> 手術室</label>
+          <label class="ck"><input type="radio" name="tr_disp" value="血管攝影室(TAE)" onchange="applyDx()"> 血管攝影室（TAE）</label>
+          <label class="ck"><input type="radio" name="tr_disp" value="加護病房" onchange="applyDx()"> 加護病房</label>
+          <div style="margin-top:3px">
+            <label class="ck"><input type="radio" name="tr_disp" value="急診宣告死亡" onchange="applyDx()"> 急診宣告死亡</label>
+            <label class="ck"><input type="radio" name="tr_disp" value="轉院" onchange="applyDx()"> 轉院</label>
+            <label class="ck"><input type="radio" name="tr_disp" value="其他" onchange="applyDx()"> 其他</label>
+            <input type="text" class="w200 grp-disp-other hidden" id="tr_disp_other" placeholder="必填：請說明">
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="footbtns">
+      <button class="btn-temp" onclick="showPage(2)">◀ 上一頁</button>
+      <button class="btn-save" onclick="generateText()">存　檔（產生輸出檔）</button>
+      <button class="btn-back" onclick="backToList()">返　回</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 輸出端 ==================== -->
+<div class="window hidden" id="outputPane">
+  <div class="titlebar"><span>輸出端</span><span class="btns"><span>✕</span></span></div>
+  <div class="page">
+    <div class="mockup-flag">▶ 同一筆資料、三種呈現。
+      <b>對照表</b>是給你和資訊室看的規格（資料字典），
+      <b>單行資料</b>是實際進資料庫的格式，
+      <b>文字報告</b>是人讀的版本。</div>
+
+    <div style="margin-bottom:8px">
+      檢視：
+      <label class="ck"><input type="radio" name="viewmode" value="table" checked onchange="renderOutput()"> 對照表（資料字典）</label>
+      <label class="ck"><input type="radio" name="viewmode" value="line" onchange="renderOutput()"> 單行資料</label>
+      <label class="ck"><input type="radio" name="viewmode" value="report" onchange="renderOutput()"> 文字報告</label>
+    </div>
+
+    <div id="delimBox" class="hidden" style="margin-bottom:8px">
+      分隔符：
+      <label class="ck"><input type="radio" name="delim" value="|" checked onchange="renderOutput()"> pipe (|)</label>
+      <label class="ck"><input type="radio" name="delim" value="," onchange="renderOutput()"> comma (,)</label>
+      <label class="ck"><input type="checkbox" id="optHeader" checked onchange="renderOutput()"> 含表頭列</label>
+    </div>
+
+    <div id="outTable"></div>
+    <textarea id="outText" class="hidden" readonly></textarea>
+
+    <div style="margin-top:8px" class="hint">欄位數：<span id="colCount">-</span>　│　
+      空值一律輸出 <b>null</b>　│　布林欄位統一為 <b>Y / N</b>　│　
+      條件式欄位若父欄位不成立，畫面保留值但輸出強制寫 <b>null</b></div>
+    <div class="footbtns">
+      <button class="btn-save" onclick="downloadFile()">下載檔案</button>
+      <button class="btn-back" onclick="outputPane.classList.add('hidden')">關閉</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 除錯視窗 ====================
+     由 showErrorBox() 填入內容。不用 alert() 的理由：
+     alert 無法分區、無法點擊跳轉、也無法顯示表格。 -->
+<div id="errMask" class="hidden">
+  <div id="errBox">
+    <div class="eb-head">存檔檢核結果</div>
+    <div id="errBody"></div>
+    <div id="errHint" class="hint" style="margin-top:8px"></div>
+    <div class="footbtns">
+      <button id="ebForce" class="btn-save hidden" onclick="forceSave()">仍要存檔</button>
+      <button class="btn-back" onclick="closeErrBox()">返回修正</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============ 假病人資料（模擬 HIS API） ============ */
+const FAKE_PATIENTS = [
+  { chartNo:"01234567", name:"王大明", sex:"M", age:62, erTime:"2026-07-29 08:14",
+    visitDate:"2026-07-29", resDr:"陳〇〇", attDr:"李〇〇", resident:"張〇〇", modTime:"2026-07-29 09:02" },
+  { chartNo:"07654321", name:"林小美", sex:"F", age:74, erTime:"2026-07-29 11:47",
+    visitDate:"2026-07-29", resDr:"黃〇〇", attDr:"吳〇〇", resident:"劉〇〇", modTime:"2026-07-29 12:20" },
+  { chartNo:"03456789", name:"陳阿土", sex:"M", age:55, erTime:"2026-07-28 22:03",
+    visitDate:"2026-07-28", resDr:"蔡〇〇", attDr:"鄭〇〇", resident:"許〇〇", modTime:"2026-07-29 00:41" }
+];
+let current = null;
+
+function renderList(){
+  document.getElementById('listBody').innerHTML = FAKE_PATIENTS.map((p,i)=>`
+    <tr onclick="openForm(${i})"><td><input type="checkbox" onclick="event.stopPropagation()"></td>
+    <td>${p.chartNo}</td><td>${p.name}</td><td>${p.visitDate}</td>
+    <td>${p.resDr}</td><td>${p.attDr}</td><td>${p.resident}</td><td>${p.modTime}</td></tr>`).join('');
+}
+renderList();
+
+/* ★ v5.5 (A4)：開新病人前把表單清乾淨。
+   舊版換病人時所有輸入值與三個狀態旗標（_deadPrev / _gcsAuto / _unkPrev）都會殘留，
+   填一半→返回清單→開另一位，前一位的資料會被寫進新病歷。
+   ※ 若要保留殘留狀態方便對資訊室做「隱藏但保留值」的演示，
+     把 openForm() 裡的 resetForm() 那一行註解掉即可。 */
+function resetForm(){
+  winForm.querySelectorAll('input[type=text],input[type=date],textarea')
+         .forEach(e=>{ e.value=''; e.disabled=false; e.style.background=''; });
+  winForm.querySelectorAll('input[type=radio],input[type=checkbox]')
+         .forEach(e=>{ e.checked=false; e.disabled=false;
+                       if(e.parentElement) e.parentElement.style.color=''; });
+  winForm.querySelectorAll('select').forEach(e=>{ e.value=''; e.disabled=false;
+                       e.classList.remove('tr-na'); });
+  _deadPrev = false; _gcsAuto = false; _unkPrev = false;
+  cntRemark.textContent = '0';
+  showMrs();
+  /* 依序重跑所有連動，讓畫面回到「什麼都沒選」的初始狀態 */
+  applyMode(); applyPlace(); applyWitness(); applyTTM(); applyDeath(); applyCause();
+  applyPreEtco2(); applyMech(); applyMist(); applySol(); applyXABCDE(); applyDx();
+  calcNoFlow();
+}
+
+function openForm(i){
+  resetForm();
+  current = FAKE_PATIENTS[i];
+  hName.textContent    = current.name + `（${current.sex}／${current.age}歲）`;
+  hChartNo.textContent = current.chartNo;
+  hErTime.textContent  = current.erTime;
+  hResDr.textContent   = current.resDr;
+  hAttDr.textContent   = current.attDr;
+  const [d,t] = current.erTime.split(' ');
+  s_er_date.value = d; s_er_time.value = t.replace(':','');
+  f_ca_date.value = d;
+  winQuery.classList.add('hidden'); winForm.classList.remove('hidden');
+  showPage(1); window.scrollTo(0,0);
+}
+function backToList(){
+  winForm.classList.add('hidden'); outputPane.classList.add('hidden');
+  winQuery.classList.remove('hidden');
+}
+function showPage(n){
+  page1.classList.toggle('hidden', n!==1);
+  page2.classList.toggle('hidden', n!==2);
+  page3.classList.toggle('hidden', n!==3);
+  tab1.classList.toggle('active', n===1);
+  tab2.classList.toggle('active', n===2);
+  tab3.classList.toggle('active', n===3);
+}
+
+/* ============ ★ 條件式顯示：OHCA / IHCA ============
+   OHCA → 顯示到院前欄位（.grp-ohca）及到院方式四選項
+   IHCA → 只顯示 IHCA 專屬欄位（.grp-ihca）
+========================================================= */
+function applyMode(){
+  const v = (document.querySelector('input[name=camode]:checked')||{}).value || '';
+  const isOHCA = v === 'OHCA';
+  const isIHCA = v === 'IHCA';
+
+  document.querySelectorAll('.grp-ohca, .grp-ohca-sub')
+          .forEach(e => e.classList.toggle('hidden', !isOHCA));
+  document.querySelectorAll('.grp-ihca')
+          .forEach(e => e.classList.toggle('hidden', !isIHCA));
+
+  opt_ohca.classList.toggle('sel', isOHCA);
+  opt_ihca.classList.toggle('sel', isIHCA);
+
+  calcNoFlow();
+  applyWitness();
+}
+
+/* 發生地點選 Other／其他 才出現說明欄（OHCA、IHCA 兩組各自判斷） */
+function applyPlace(){
+  const o = (document.querySelector('input[name=place]:checked')  ||{}).value || '';
+  const i = (document.querySelector('input[name=place_i]:checked')||{}).value || '';
+  document.querySelectorAll('.grp-place-other')
+          .forEach(e => e.classList.toggle('hidden', o !== 'Other'));
+  document.querySelectorAll('.grp-iplace-other')
+          .forEach(e => e.classList.toggle('hidden', i !== '其他'));
+}
+
+/* ============ ★ 連動：時間不確定 → Witness → Witness 場景 ============
+   規則：
+     1. 勾「時間不確定」
+          ⇒ Cardiac arrest time 的「時間」欄清空並鎖定；「日期」欄仍可填
+          ⇒ Witness 自動設為否並鎖定（時間都不確定，代表沒人目擊倒下當下）
+     2. 取消勾選
+          ⇒ 時間欄解鎖；Witness 清空，強迫醫師重新判斷
+            （避免把系統自動帶的「否」誤當成醫師的判斷）
+==================================================================== */
+let _unkPrev = false;
+function onUnknownToggle(){
+  const now = f_ca_unknown.checked;
+  if(now){
+    f_ca_time.value = '';                 // 清時間，日期保留
+  }else if(_unkPrev){
+    document.querySelectorAll('input[name=witness]').forEach(r => r.checked = false);
+  }
+  _unkPrev = now;
+  applyWitness();
+  calcNoFlow();
+}
+
+function applyWitness(){
+  const radios = document.querySelectorAll('input[name=witness]');
+  const unk = f_ca_unknown.checked;
+
+  // 時間欄：勾選時鎖定並改提示文字；日期欄不受影響
+  f_ca_time.disabled = unk;
+  f_ca_time.placeholder = unk ? '不確定' : '0000';
+  f_ca_time.style.background = unk ? '#EDEDED' : '#fff';
+
+  if(unk){
+    document.querySelector('input[name=witness][value="否"]').checked = true;
+    radios.forEach(r => { r.disabled = true; r.parentElement.style.color = '#888'; });
+  } else {
+    radios.forEach(r => { r.disabled = false; r.parentElement.style.color = ''; });
+  }
+}
+applyWitness();
+applyMode();
+applyPlace();
+
+/* TTM 選「否」→ 展開未執行原因；再選「Exclusion criteria」→ 展開細項 */
+function applyTTM(){
+  const v  = (document.querySelector('input[name=ttm]:checked')||{}).value || '';
+  const r  = (document.querySelector('input[name=ttm_no]:checked')||{}).value || '';
+  const e  = (document.querySelector('input[name=ttm_excl]:checked')||{}).value || '';
+  const show = (sel,c)=>document.querySelectorAll(sel).forEach(x=>x.classList.toggle('hidden',!c));
+  show('.grp-ttm-no',        v === '否');
+  show('.grp-ttm-excl',      v === '否' && r === '病人符合Exclusion criteria，不執行TTM');
+  show('.grp-ttm-excl-other',v === '否' && r === '病人符合Exclusion criteria，不執行TTM' && e === '其他');
+}
+applyTTM();
+
+/* ============ ★ v5.2：宣布死亡 → 以下欄位不需填寫 ============
+   「CPCR停止以後，病患是否宣布死亡」= 是
+     → sustained ROSC / 使用ECPR / ROSC 後 vital signs / 能否遵從指令
+       一律清空並反灰鎖定（病人已死，這些欄位不存在）
+     → TTM 自動帶「否 → 病人死亡，不執行TTM」並鎖定
+       （不是直接鎖成空白，因為「病人死亡」本來就是 TTM 未執行原因的選項之一，
+         自動帶入才不會把這項資訊弄丟）
+     → 取消「是」時全部解鎖並清空，強迫醫師重新判斷
+   ※ 刻意「不」鎖定的兩處：
+     ・到ER後 initial EtCO2 —— 這是急救當下量到的值，與最後生死無關，
+       且 initial EtCO2 正是死亡個案最常被拿來分析的預後指標
+     ・No flow / Low flow time —— 自動計算欄位，且「停止心臟按摩時間」
+       依表單規定不論 ROSC 或死亡都必填
+   ※ Cardiac arrest cause（死因）維持可填，且死亡個案改為必填
+============================================================= */
+let _deadPrev = false;         /* ★ 記住上一次的宣告死亡狀態 */
+function applyDeath(){
+  const picked = n => (document.querySelector('input[name='+n+']:checked')||{}).value || '';
+  const dead = picked('death') === '是';
+  const grey = (el, off) => { el.disabled = off;
+    if(el.parentElement) el.parentElement.style.color = off ? '#888' : ''; };
+
+  /* ★ v5.5：sustained ROSC 已改為 radio，與 checkbox「使用ECPR」分開處理 */
+  document.querySelectorAll('input[name=rosc]').forEach(r=>{
+    if(dead) r.checked = false;
+    grey(r, dead);
+  });
+  if(dead) s_ecpr.checked = false;
+  grey(s_ecpr, dead);
+  ['s_bt','s_pulse','s_bp','s_vs_etco2'].forEach(id=>{
+    const e = document.getElementById(id);
+    if(dead) e.value = '';
+    e.disabled = dead;
+    e.style.background = dead ? '#EDEDED' : '#fff';
+  });
+  document.querySelectorAll('input[name=obey]').forEach(r=>{
+    if(dead) r.checked = false;
+    grey(r, dead);
+  });
+
+  /* TTM：自動帶入死亡原因並鎖定 */
+  if(dead){
+    document.querySelector('input[name=ttm][value="否"]').checked = true;
+    document.querySelector('input[name=ttm_no][value="病人死亡，不執行TTM"]').checked = true;
+  }else if(_deadPrev){
+    /* 僅在「是 → 否」的轉換清空。
+       若無條件清空，醫師先填 TTM 再回頭點「否」時資料會無聲消失。 */
+    document.querySelectorAll('input[name=ttm],input[name=ttm_no],input[name=ttm_excl]')
+            .forEach(r=>r.checked = false);
+    const o = document.getElementById('f_ttm_excl_other'); if(o) o.value = '';
+  }
+  _deadPrev = dead;
+  document.querySelectorAll('input[name=ttm],input[name=ttm_no]').forEach(r=>grey(r, dead));
+  applyTTM();
+
+  document.querySelectorAll('.grp-death-cause').forEach(e=>e.classList.toggle('hidden', !dead));
+}
+applyDeath();
+
+
+/* ★ v5.5 (A6)：到ER前Initial EtCO2 選「未紀錄」→ 數值欄清空並反灰鎖定。
+   舊版數值欄永遠可填，醫師填了值卻被輸出閘門寫成 null，資料無聲消失。 */
+function applyPreEtco2(){
+  const v = (document.querySelector('input[name=pre_etco2]:checked')||{}).value || '';
+  const lock = (v === '未紀錄');
+  f_pre_etco2_val.disabled = lock;
+  f_pre_etco2_val.classList.toggle('tr-na', lock);
+  if(lock) f_pre_etco2_val.value = '';
+  preEtco2Req.classList.toggle('hidden', v !== '有紀錄');
+}
+applyPreEtco2();
+
+/* Cardiac arrest cause 選 Other 才出現說明欄（必填） */
+function applyCause(){
+  const v = (document.querySelector('input[name=cause]:checked')||{}).value || '';
+  document.querySelectorAll('.grp-cause-other')
+          .forEach(e => e.classList.toggle('hidden', v !== 'Other'));
+}
+applyCause();
+
+/* ★ 外傷模組的顯示控制程式碼放在本檔最後，且自備 trV()/trR() 工具函式，
+   刻意不用後段的 const V()/R()——因為載入期就要執行，會踩到 const 的暫時性死區。 */
+
+
+
+/* ============ ★ 存檔前檢核 ============
+   errors   = 一定要修正才能存檔
+   warnings = 前後矛盾，提醒後仍可存檔（由醫師判斷）
+   ※ 這段是給資訊室的檢核規則範例，實作時可直接照搬邏輯。
+========================================= */
+/* ============ ★ 存檔前檢核 ＋ 錯誤代碼系統 ============
+
+   ▍為什麼要有代碼
+     使用者看到「請填寫某某欄位」時，常常不知道那一格在哪一頁。
+     代碼讓使用者、你、資訊室三方在電話或 email 上可以精確指同一條規則
+     （例如「E-P3-09 一直跳」比「第三頁那個生命跡象的錯誤」好溝通得多）。
+
+   ▍代碼格式  <等級>-<頁>-<序號>
+       等級   E = 阻擋，未修正不得存檔
+              W = 提示，確認後仍可存檔
+       頁     P1  第一頁
+              P2  第二頁
+              P3  第三頁（外傷；非外傷個案完全跳過）
+              SYS 跨頁一致性
+       序號   該頁內流水號，一旦發佈就不要重排，
+              廢棄的規則直接讓序號空著，避免舊代碼被重新指派到別條規則。
+
+   ▍每筆問題的欄位
+       code   錯誤代碼
+       field  欄位名稱（顯示給使用者看的）
+       msg    問題描述與修正方式
+       sel    CSS selector，指向該欄位；使用者點該列會跳頁 + 捲動 + 閃黃底
+              留空表示沒有單一對應欄位
+
+   ▍新增一條規則的做法
+       在對應區塊加一行 add(...)，序號接續該頁最大值。
+       不要把新規則插在中間重排序號。
+
+   ▍回傳值
+       validate() 回傳「問題清單陣列」，不再回傳 true/false。
+       由 generateText() 判斷：有 E → 擋下；只有 W → 顯示並提供「仍要存檔」。
+========================================================= */
+function validate(){
+  const L = [];
+  const add = (code, field, msg, sel) => L.push({
+    code, sev: code[0], page: code.split('-')[1], field, msg, sel: sel || ''
+  });
+
+  const ttm = R('ttm'), ttmNo = R('ttm_no'), excl = R('ttm_excl');
+
+  /* ---------- 第一頁：必填（★ v5.5 新增）----------
+     日期＋時間欄的通則：日期須有值、時間須為 4 碼。
+     Cardiac arrest time 在勾「時間不確定」時只驗日期（時間欄已被鎖定清空）。 */
+  const okDate = id => V(id) !== '';
+  const okTime = id => /^\d{4}$/.test(V(id));
+  const mode   = R('camode');
+  const isOHCA = mode === 'OHCA';
+  const isIHCA = mode === 'IHCA';
+
+  if(!R('mech'))
+    add('E-P1-01', '發生機轉',
+        '請選擇「非外傷」或「外傷」。選「外傷」後第三頁轉為必填。',
+        'input[name=mech]');
+  if(!mode)
+    add('E-P1-02', 'Cardiac arrest',
+        '請選擇 OHCA 或 IHCA。此欄是第一頁條件式欄位的總開關，未選則以下多欄無法判定。',
+        'input[name=camode]');
+  if(!okDate('f_ca_date') || (!f_ca_unknown.checked && !okTime('f_ca_time')))
+    add('E-P1-03', 'Cardiac arrest time',
+        '日期必填；時間須為 4 碼（ex.0830）。若確實不知道時間，請勾「時間不確定」。',
+        '#f_ca_date');
+  if(!okDate('f_cpr_date') || !okTime('f_cpr_time'))
+    add('E-P1-04', 'CPCR started time',
+        '日期與 4 碼時間都必填——此欄是 No flow／Low flow time 的計算基準，缺一即無法計算。',
+        '#f_cpr_date');
+  if(!R('witness'))
+    add('E-P1-05', 'Witness',
+        '請判斷當下是否目擊。（勾「時間不確定」時系統會自動帶「否」）',
+        'input[name=witness]');
+  if(mode && !(isIHCA ? R('place_i') : R('place')))
+    add('E-P1-06', '發生地點', '請選擇發生地點。',
+        'input[name=' + (isIHCA ? 'place_i' : 'place') + ']');
+  if(isOHCA && R('place') === 'Other' && !V('f_place_other'))
+    add('E-P1-07', '發生地點－其他說明', '選「Other」時必須填寫說明。', '#f_place_other');
+  if(isIHCA && R('place_i') === '其他' && !V('f_iplace_other'))
+    add('E-P1-07', '發生地點－其他說明', '選「其他」時必須填寫說明。', '#f_iplace_other');
+  if(!R('cprstart'))
+    add('E-P1-08', 'CPCR開始狀況', '請選擇 CPCR 是由誰開始的。', 'input[name=cprstart]');
+  else if(isIHCA && R('cprstart') === 'EMT已到場接手')
+    add('E-P1-08', 'CPCR開始狀況',
+        '目前選的是「EMT已到場接手」，但 Cardiac arrest 為 IHCA——此選項已隱藏、輸出會寫 null，請重新選擇。',
+        'input[name=cprstart]');
+  if(!V('s_mrs'))
+    add('E-P1-09', '日常生活功能 (mRS)',
+        '請選擇 mRS 0–6。若無家屬可詢問或病史不足，請選「不詳 / 無法評估」，不要留空。',
+        '#s_mrs');
+
+  if(isOHCA){
+    if(!R('arrive'))
+      add('E-P1-10', '到院方式',
+          'OHCA 必填：消防局119／民間救護車／自行就醫／轉院。', 'input[name=arrive]');
+    if(!R('bcpr'))
+      add('E-P1-11', 'Bystander CPR', 'OHCA 必填：EMS 到達前是否有人壓胸。', 'input[name=bcpr]');
+    if(!R('preshock'))
+      add('E-P1-12', 'Prehospital shockable rhythm',
+          'OHCA 必填，不因到院方式豁免。自行就醫者請填到院後第一筆節律是否可電擊。',
+          'input[name=preshock]');
+    if(!R('airway'))
+      add('E-P1-13', '到ER前airway',
+          'OHCA 必填。到院前未建立氣道請選 nil，不要留空。', 'input[name=airway]');
+    /* ★ 到院方式＝自行就醫 時沒有 EMS 到場這件事，此欄物理上不可能有值 → 豁免 */
+    if(R('arrive') !== '自行就醫' && (!okDate('f_emt_date') || !okTime('f_emt_time')))
+      add('E-P1-14', 'EMT Arrived Time',
+          'OHCA 必填：日期與 4 碼時間都要填。（到院方式為「自行就醫」時此欄免填）',
+          '#f_emt_date');
+    if(R('pre_etco2') === '有紀錄' && !V('f_pre_etco2_val'))
+      add('E-P1-15', '到ER前EtCO2數值', '選「有紀錄」時必須填數值。', '#f_pre_etco2_val');
+    if(!R('pre_etco2'))
+      add('W-P1-02', '到ER前Initial EtCO2',
+          '未選「未紀錄／有紀錄」。若救護紀錄確實沒有此項，請選「未紀錄」以區分「未知」與「漏填」。',
+          'input[name=pre_etco2]');
+  }
+  if(isIHCA && !R('rhythm_i'))
+    add('E-P1-16', 'Initial Rhythm (IHCA)',
+        'IHCA 必填：PEA／Asystole／Pulseless VT／VF／未紀錄。', 'input[name=rhythm_i]');
+
+  /* ---------- 第二頁：必填 ---------- */
+  if(R('death') === '是' && !R('cause'))
+    add('E-P2-01', 'Cardiac arrest cause',
+        '病人已宣布死亡，死因為必填。請選擇一項 Cardiac arrest cause。',
+        'input[name=cause]');
+  if(R('cause') === 'Other' && !V('f_cause_other'))
+    add('E-P2-02', 'Cause–其他說明',
+        'Cardiac arrest cause 選「Other」時必須填寫原因。',
+        '#f_cause_other');
+  if(ttm === '否' && ttmNo === '病人符合Exclusion criteria，不執行TTM'){
+    if(!excl)
+      add('E-P2-03', 'TTM Exclusion criteria',
+          '已選「符合 Exclusion criteria」，請選擇是哪一項。',
+          'input[name=ttm_excl]');
+    if(excl === '其他' && !V('f_ttm_excl_other'))
+      add('E-P2-04', 'TTM Exclusion–其他說明',
+          'Exclusion criteria 選「其他」時必須填寫原因。',
+          '#f_ttm_excl_other');
+  }
+
+  /* ---------- 第二頁：必填（★ v5.5 新增）----------
+     E-P2-01 已負責「死亡個案的死因」，故 E-P2-09 只管非死亡個案，兩者不會同時跳出。
+     宣布死亡時 sustained ROSC 與能否遵從指令已被鎖定清空 → 那兩條只在「否」時驗。 */
+  const isDead  = R('death') === '是';
+  const notDead = R('death') === '否';
+
+  if(!okDate('s_er_date') || !okTime('s_er_time'))
+    add('E-P2-05', '到ER時間',
+        '日期與 4 碼時間都必填（正式系統應由 HIS 自動帶入）。', '#s_er_date');
+  if(!okDate('s_stop_date') || !okTime('s_stop_time'))
+    add('E-P2-06', '停止心臟按摩時間',
+        '不論 ROSC>20min 或死亡都必填，且是 Low flow time 的計算基準。', '#s_stop_date');
+  if(!R('death'))
+    add('E-P2-07', '是否宣布死亡',
+        '請選擇是／否。此欄會連動鎖定 sustained ROSC、ROSC 後 vital signs、能否遵從指令與 TTM。',
+        'input[name=death]');
+  if(!R('ttm'))
+    add('E-P2-08', 'TTM', '請選擇是／否；選「否」須再選未執行原因。', 'input[name=ttm]');
+  if(!isDead && !R('cause'))
+    add('E-P2-09', 'Cardiac arrest cause',
+        '死因一律必填。依 Utstein 定義，未明確記錄為其他原因者一律歸 Presumed cardiac etiology。',
+        'input[name=cause]');
+  if(!R('pcps'))
+    add('E-P2-10', '是否啟動PCPS', '請選擇是／否。', 'input[name=pcps]');
+  if(!R('pci'))
+    add('E-P2-11', '是否執行PCI', '請選擇是／否。', 'input[name=pci]');
+  if(!R('tee'))
+    add('E-P2-12', '是否執行TEE', '請選擇是／否。', 'input[name=tee]');
+  if(notDead && !R('rosc'))
+    add('E-P2-13', 'sustained ROSC (>20min)',
+        '未宣布死亡的個案必填。', 'input[name=rosc]');
+  if(notDead && !R('obey'))
+    add('E-P2-14', '能否遵從指令', '未宣布死亡的個案必填。', 'input[name=obey]');
+
+  /* ---------- 第一/二頁：時間邏輯（提示級） ---------- */
+  if(V('s_noflow') !== '' && Number(V('s_noflow')) < 0)
+    add('W-P1-01', 'No flow time',
+        '算出負值，請確認 Cardiac arrest time 與 CPCR started time 的先後（常見原因是跳日時日期欄未改）。',
+        '#f_cpr_date');
+  if(V('s_lowflow') !== '' && Number(V('s_lowflow')) < 0)
+    add('W-P2-01', 'Low flow time',
+        '算出負值，請確認 CPCR started time 與停止心臟按摩時間的先後。',
+        '#s_stop_date');
+
+  /* ---------- 第二頁：前後矛盾（提示級） ---------- */
+  if(ttmNo === '已使用ECPR，不於急診執行TTM' && !s_ecpr.checked)
+    add('W-P2-02', 'TTM未執行原因',
+        '選了「已使用ECPR不執行TTM」，但上方「使用ECPR」未勾選。',
+        '#s_ecpr');
+  if(ttmNo === '病人死亡，不執行TTM' && R('death') !== '是')
+    add('W-P2-03', 'TTM未執行原因',
+        '選了「病人死亡不執行TTM」，但「是否宣布死亡」不是「是」。',
+        'input[name=death]');
+  if(ttmNo === '病人可遵從指令，無須執行TTM' && R('obey') !== '是')
+    add('W-P2-04', 'TTM未執行原因',
+        '選了「病人可遵從指令無須執行TTM」，但「能否遵從指令」不是「是」。',
+        'input[name=obey]');
+
+  /* ---------- 第三頁：外傷模組（非外傷個案完全跳過） ---------- */
+  if(isTrauma()){
+    const anyAct = [...document.querySelectorAll('.tr_act:checked')].length > 0;
+    if(!anyAct && !tr_act_no.checked)
+      add('E-P3-01', '重大外傷啟動',
+          '請勾選至少一條啟動條件，若未達標準請勾「未達啟動條件」。',
+          '.tr_act');
+    if(!R('tr_m'))
+      add('E-P3-02', 'M 受傷機轉',
+          '請選擇鈐性外傷、爆炸戰傷或穿透性外傷。',
+          'input[name=tr_m]');
+    if(!R('tr_s_vs_st'))
+      add('E-P3-03', '到院前生命徵象狀態',
+          '請選擇「有紀錄」、「到院前已無生命徵象」或「無到院前紀錄」。',
+          'input[name=tr_s_vs_st]');
+    const half = pfx => { const a=[V(pfx+'_e'),V(pfx+'_v'),V(pfx+'_m')].filter(x=>x); return a.length>0 && a.length<3; };
+    if(R('tr_s_vs_st') === '有紀錄' && half('tr_s_gcs'))
+      add('E-P3-04', '到院前 GCS',
+          'E／V／M 必須三項都填。若救護紀錄沒有，請將「到院前生命徵象」改選「無到院前紀錄」。',
+          '#tr_s_gcs_e');
+    if(isOHCAv() && !tr_sol_none.checked
+       && ![...document.querySelectorAll('.tr_sol')].some(c=>c.checked))
+      add('E-P3-05', '到院時生命蹟象',
+          '此欄事後無法從病歷回溯，必須當下記錄。若四項皆無，請勾「以上皆無」。',
+          '.tr_sol');
+    if(half('tr_ed_gcs'))
+      add('E-P3-06', '到院時 GCS',
+          'E／V／M 必須三項都填。',
+          '#tr_ed_gcs_e');
+    if(!R('tr_x'))
+      add('E-P3-07', 'X 外出血', '請判断有無明顯外出血。', 'input[name=tr_x]');
+    if(!R('tr_a'))
+      add('E-P3-08', 'A 呼吸道', '請判断呼吸道是否順暢。', 'input[name=tr_a]');
+    if(!R('tr_b'))
+      add('E-P3-09', 'B 通氣', '請判断通氣是否順暢。', 'input[name=tr_b]');
+    if(!R('tr_c'))
+      add('E-P3-10', 'C 循環', '請判断循環是否足夠。', 'input[name=tr_c]');
+    if(![...document.querySelectorAll('.tr_dx')].some(c=>c.checked) && !tr_dx_other.checked)
+      add('E-P3-11', '急診暫定診断', '請至少勾選一項，或勾「其他」並填寫說明。', '.tr_dx');
+    if(!R('tr_disp'))
+      add('E-P3-12', '離開急診去向', '請選擇病人離開急診的去向。', 'input[name=tr_disp]');
+    if(tr_t_tq.checked && !/^\d{4}$/.test(V('tr_t_tqtime')))
+      add('E-P3-13', '上止血帶時間', '到院前有使用止血帶，請填 4 碼時間（ex.0830）。', '#tr_t_tqtime');
+    if(R('tr_a') === '否' && R('tr_a_tx') === '其他' && !V('tr_a_other'))
+      add('E-P3-14', 'A 進階氣道–其他', '選「其他」時必須填寫說明。', '#tr_a_other');
+    if(R('tr_e_exam') === '異常' && !V('tr_e_note'))
+      add('E-P3-15', 'E 四肢及背部', '選「異常」時必須描述。', '#tr_e_note');
+    if(tr_dx_other.checked && !V('tr_dx_other_txt'))
+      add('E-P3-16', '診断–其他說明', '急診暫定診断選「其他」時必須填寫說明。', '#tr_dx_other_txt');
+    if(R('tr_disp') === '其他' && !V('tr_disp_other'))
+      add('E-P3-17', '去向–其他說明', '離開急診去向選「其他」時必須填寫說明。', '#tr_disp_other');
+
+    if(tr_c_reboa.checked && !tr_c_mtp.checked)
+      add('W-P3-01', 'C 循環處置', '已執行 REBOA，但未勾「啟動 MTP」。', '#tr_c_mtp');
+    if(tr_c_thora.checked && R('tr_c_peri') === '未做')
+      add('W-P3-02', 'C 循環處置', '已執行急診開胸，但 eFAST 心包為「未做」。', 'input[name=tr_c_peri]');
+    if(R('tr_disp') === '急診宣告死亡' && R('death') !== '是')
+      add('W-SYS-01', '跳頁一致性', '第三頁去向為「急診宣告死亡」，但第二頁「是否宣布死亡」不是「是」。', 'input[name=death]');
+  }
+
+  /* ---------- 跨頁一致性：宣布死亡 × sustained ROSC × 使用ECPR（★ v5.6）----------
+     依表單定義展開，四種組合只有一種不成立：
+       死亡=是                        → ROSC 欄已鎖定輸出 null      ✅
+       死亡=否 + ROSC=是              → ROSC > 20min                ✅
+       死亡=否 + ROSC=否 + 勾 ECPR    → ECPR 個案：從未恢復自主循環，
+                                        但循環由 pump 維持，故未宣布死亡 ✅
+       死亡=否 + ROSC=否 + 未勾 ECPR  → 三者無法同時成立            ❌
+     ※ 設為提示級（W）而非阻擋級（E）的理由：
+       「持續 CPR 中直接轉院」的個案確實符合第四種組合——沒宣布死亡、
+       沒 sustained ROSC、也沒上 ECPR。罕見但真實，硬擋會擋掉正確資料。
+       若院內決定一律不接受此組合，把下面的 'W-SYS-02' 改成 'E-SYS-02' 即可。
+     ※ 這兩欄不可合併：非 ECPR 個案下兩者高度相關，但 ECPR 個案下會分岔，
+       合併會讓 ECPR 這一群個案無法被正確描述。 */
+  if(R('death') === '否' && R('rosc') === '否' && !s_ecpr.checked)
+    add('W-SYS-02', '死亡／ROSC／ECPR',
+        '「是否宣布死亡」選否、「sustained ROSC」也選否，但「使用ECPR」未勾選。'
+        + '未上 ECPR 的病人若沒有 sustained ROSC，通常就會被宣布死亡。'
+        + '若屬「持續 CPR 中轉院」請忽略此提示，否則請檢查這三欄。',
+        '#s_ecpr');
+
+  return L;
+}
+
+/* ============ ★ 除錯視窗 ============
+   ・阻擋級（E）與提示級（W）分區列出，各自標色
+   ・每一列可點：跳到該欄位所在頁 → 捲動到畫面中央 → 閃黃底兩秒
+   ・只有 W 時提供「仍要存檔」；有 E 時只能返回修正
+==================================== */
+function jumpTo(sel, page){
+  const pg = {P1:1, P2:2, P3:3, SYS:2}[page] || 1;
+  showPage(pg);
+  if(!sel) return;
+  const el = document.querySelector(sel);
+  if(!el) return;
+  const row = el.closest('.row') || el;
+  row.scrollIntoView({behavior:'smooth', block:'center'});
+  row.classList.add('flash');
+  setTimeout(()=>row.classList.remove('flash'), 2000);
+}
+
+let _forceFn = null;
+function showErrorBox(list, forceFn){
+  const E = list.filter(x=>x.sev === 'E');
+  const W = list.filter(x=>x.sev === 'W');
+  const PG = {P1:'第一頁', P2:'第二頁', P3:'第三頁', SYS:'跳頁'};
+  const rowsOf = arr => arr.map(x =>
+      `<tr onclick="jumpTo('${x.sel.replace(/'/g,"\\'")}','${x.page}');closeErrBox()">`
+    + `<td class="c-code ${x.sev==='E'?'c-e':'c-w'}">${x.code}</td>`
+    + `<td class="c-pg">${PG[x.page]||x.page}</td>`
+    + `<td class="c-fld">${x.field}</td>`
+    + `<td>${x.msg}</td></tr>`).join('');
+
+  let html = '';
+  if(E.length) html += `<div class="eb-sec eb-e">● 必須修正（${E.length}項）—— 未修正不能存檔</div>`
+                     + `<table class="ebt"><thead><tr><th>代碼</th><th>頁</th><th>欄位</th><th>問題與修正方式</th></tr></thead><tbody>${rowsOf(E)}</tbody></table>`;
+  if(W.length) html += `<div class="eb-sec eb-w">● 請確認（${W.length}項）—— 前後不一致，可選擇仍要存檔</div>`
+                     + `<table class="ebt"><thead><tr><th>代碼</th><th>頁</th><th>欄位</th><th>問題與修正方式</th></tr></thead><tbody>${rowsOf(W)}</tbody></table>`;
+
+  errBody.innerHTML = html;
+  errHint.textContent = '點選任一列，可直接跳到該欄位。';
+  _forceFn = (E.length === 0) ? forceFn : null;
+  ebForce.classList.toggle('hidden', !_forceFn);
+  errMask.classList.remove('hidden');
+}
+function closeErrBox(){ errMask.classList.add('hidden'); }
+function forceSave(){ const f = _forceFn; closeErrBox(); if(f) f(); }
+
+/* ============ 時間 / No flow 計算 ============ */
+function toDate(dEl,tEl){
+  const d=document.getElementById(dEl).value, t=document.getElementById(tEl).value;
+  if(!d || !/^\d{4}$/.test(t)) return null;
+  return new Date(`${d}T${t.slice(0,2)}:${t.slice(2)}:00`);
+}
+function calcNoFlow(){
+  const ca  = toDate('f_ca_date','f_ca_time');
+  const cpr = toDate('f_cpr_date','f_cpr_time');
+  let out = '';
+  if(ca && cpr) out = Math.round((cpr-ca)/60000);
+  f_noflow.value = out; s_noflow.value = out;
+  calcLowFlow();
+}
+
+/* Low flow time ＝ 停止心臟按摩時間 − CPCR started time（自動） */
+function calcLowFlow(){
+  const cpr  = toDate('f_cpr_date','f_cpr_time');
+  const stop = toDate('s_stop_date','s_stop_time');
+  let out = '';
+  if(cpr && stop) out = Math.round((stop-cpr)/60000);
+  s_lowflow.value = out;
+}
+['s_stop_date','s_stop_time']
+  .forEach(id=>document.getElementById(id).addEventListener('change',calcLowFlow));
+['f_ca_date','f_ca_time','f_cpr_date','f_cpr_time']
+  .forEach(id=>document.getElementById(id).addEventListener('change',calcNoFlow));
+
+/* ============ ★ mRS 定義（modified Rankin Scale, 0–6） ============ */
+const MRS = {
+  '0':'完全無症狀。',
+  '1':'雖有症狀但無明顯失能：能執行所有平常的職責與活動。',
+  '2':'輕度失能：無法執行所有先前的活動，但生活可自理、不需他人協助。',
+  '3':'中度失能：需要一些協助，但可不靠他人扶助行走。',
+  '4':'中重度失能：無法在無人協助下行走，且身體日常需求無法自理。',
+  '5':'重度失能：臥床、失禁，需持續護理照顧。',
+  '6':'死亡。',
+  'U':'不詳 / 無法評估（例如：無家屬可詢問、病史不足）。'
+};
+function showMrs(){
+  const v = s_mrs.value;
+  mrsDesc.innerHTML = v
+    ? `<b>${v==='U'?'不詳':'mRS '+v}</b>：${MRS[v]}<br>
+       <span class="hint">參考：modified Rankin Scale（Rankin 1957；UK-TIA trial 修訂版），0–2 分通常視為功能獨立。</span>`
+    : '請選擇分數，此處會顯示該級別的完整定義。';
+}
+s_remark.addEventListener('input', e => cntRemark.textContent = e.target.value.length);
+
+/* ============ 讀值工具 ============ */
+const V  = id => (document.getElementById(id).value || '').trim();
+const R  = n  => (document.querySelector(`input[name=${n}]:checked`)||{}).value || '';
+const CB = id => document.getElementById(id).checked ? 'Y' : 'N';
+/* ★ 布林值統一：畫面上的「是/否」→ 輸出 Y/N（未選→空→null）
+   若日後想改回中文，只要把這行改成 s => s 即可。 */
+const YN = s => s === '是' ? 'Y' : s === '否' ? 'N' : '';
+function comorbid(){
+  const a=[...document.querySelectorAll('.cm:checked')].map(c=>c.value);
+  if(cm_other.checked) a.push('其他:'+V('cm_other_txt'));
+  return a.join(';');
+}
+function tm(d,t){ const x=V(d), y=V(t); return (x&&y)? `${x} ${y.slice(0,2)}:${y.slice(2)}` : ''; }
+/* ★ v4：複選欄位 → 分號串接；自由文字 → 消毒（避免打破 pipe 分隔） */
+const CKS = cls => [...document.querySelectorAll('.'+cls+':checked')].map(c=>c.value).join(';');
+const SAN = x => String(x==null?'':x).split(String.fromCharCode(124)).join('／').replace(/\s+/g,' ').trim();
+/* Signs of life：勾「皆無」→ 四項都輸出 N（確認為無）；完全沒填 → null */
+const SOL = v => {
+  if(document.getElementById('tr_sol_none').checked) return 'N';
+  const any = [...document.querySelectorAll('.tr_sol')].some(c=>c.checked);
+  if(!any) return '';
+  return [...document.querySelectorAll('.tr_sol:checked')].some(c=>c.value===v) ? 'Y' : 'N';
+};
+
+/* ============ 輸出：表頭 + 單行資料 ============ */
+function buildRows(){
+  const p = current || {};
+
+  /* ★ 輸出閘門（output gating）
+     條件式欄位若「父欄位未成立」，一律輸出 null。 */
+  const g = (cond, val) => cond ? val : '';
+
+  const mode     = R('camode');
+  const isOHCA   = mode === 'OHCA';
+  const t        = R('mech') === '外傷';      // ★ v4 外傷模組總閘門
+  const tm3      = t && isOHCA;               // MIST：外傷 AND OHCA
+  const isIHCA   = mode === 'IHCA';
+  const witness  = R('witness');
+
+  /* 欄位定義：[分組, 英文欄名(DB欄位), 中文說明(表單上的名稱), 值]
+     → 這張表就是給資訊室的資料字典，增刪欄位只要改這裡。 */
+  return [
+    ['基本資料','CHART_NO',        '病歷號',                 p.chartNo || ''],
+    ['基本資料','NAME',            '姓名',                   p.name || ''],
+    ['基本資料','SEX',             '性別',                   p.sex || ''],
+    ['基本資料','AGE',             '年齡',                   p.age || ''],
+    ['基本資料','ER_ARRIVAL_TIME', '來診時間',               p.erTime || ''],
+    ['基本資料','RESUS_DOCTOR',    '急救醫師',               p.resDr || ''],
+    ['基本資料','ATTENDING_DOCTOR','主治醫師',               p.attDr || ''],
+
+    ['第一頁','MECHANISM',         '發生機轉',                 R('mech')],
+    ['第一頁','CA_TYPE',           'Cardiac arrest 別',    mode],
+    ['第一頁','ARRIVAL_MODE',      '到院方式',                 g(isOHCA, R('arrive'))],
+    ['第一頁','COMORBIDITY',       '病患共病',                 comorbid()],
+    ['第一頁','MRS_BASELINE',      '日常生活功能 (mRS)',     V('s_mrs')],
+    ['第一頁','CA_TIME',           'Cardiac arrest time',  f_ca_unknown.checked ? V('f_ca_date') : tm('f_ca_date','f_ca_time')],
+    ['第一頁','CA_TIME_UNCERTAIN', '時間不確定',             f_ca_unknown.checked?'Y':'N'],
+    ['第一頁','CA_PLACE',          '發生地點',                 isIHCA ? R('place_i') : g(isOHCA, R('place'))],
+    ['第一頁','CA_PLACE_OTHER',    '發生地點-其他說明',       isIHCA ? g(R('place_i') === '其他', V('f_iplace_other'))
+                                                              : g(isOHCA && R('place') === 'Other', V('f_place_other'))],
+    ['第一頁','CPR_START_BY',      'CPCR開始狀況',             g(!(isIHCA && R('cprstart') === 'EMT已到場接手'), R('cprstart'))],
+    ['第一頁','WITNESS',           'Witness（是否目擊）',    YN(witness)],
+    ['第一頁','BYSTANDER_CPR',     'Bystander CPR',        g(isOHCA, YN(R('bcpr')))],
+    ['第一頁','CPR_START_TIME',    'CPCR started time',    tm('f_cpr_date','f_cpr_time')],
+    ['第一頁','NO_FLOW_MIN',       'No flow time (分)',    V('s_noflow')],
+    ['第一頁','EMT_ARRIVAL_TIME',  'EMT Arrived Time',     g(isOHCA, tm('f_emt_date','f_emt_time'))],
+    ['第一頁','PREHOSP_AIRWAY',    '到ER前airway',           g(isOHCA, R('airway'))],
+    ['第一頁','PREHOSP_AUTO_VENT', '使用自動給氧機',           g(isOHCA, YN(R('autovent')))],
+    ['第一頁','PREHOSP_SHOCKABLE', 'Prehospital shockable rhythm', g(isOHCA, YN(R('preshock')))],
+    ['第一頁','IHCA_INITIAL_RHYTHM','Initial Rhythm (IHCA)', g(isIHCA, R('rhythm_i'))],
+    ['第一頁','PREHOSP_ETCO2_REC', '到ER前Initial EtCO2',    g(isOHCA, R('pre_etco2'))],
+    ['第一頁','PREHOSP_ETCO2_VAL', '到ER前EtCO2數值',        g(isOHCA && R('pre_etco2') === '有紀錄', V('f_pre_etco2_val'))],
+
+    ['第二頁','ER_TIME',           '到ER時間',                 tm('s_er_date','s_er_time')],
+    ['第二頁','CPR_STOP_TIME',     '停止心臟按摩時間',       tm('s_stop_date','s_stop_time')],
+    ['第二頁','LOW_FLOW_MIN',      'Low flow time (分)',   V('s_lowflow')],
+    ['第二頁','DEATH_DECLARED',    '是否宣布死亡',             YN(R('death'))],
+    ['第二頁','ER_INITIAL_ETCO2',  '到ER後 initial EtCO2', V('s_etco2')],
+    ['第二頁','SUSTAINED_ROSC',    'sustained ROSC (>20min)', g(R('death') !== '是', YN(R('rosc')))],
+    ['第二頁','ECPR_USED',         '使用ECPR',                 g(R('death') !== '是', CB('s_ecpr'))],
+    ['第二頁','ROSC_BT',           'ROSC後 BT',              V('s_bt')],
+    ['第二頁','ROSC_PULSE',        'ROSC後 Pulse',           V('s_pulse')],
+    ['第二頁','ROSC_BP',           'ROSC後 BP',              V('s_bp')],
+    ['第二頁','ROSC_ETCO2',        'ROSC後 EtCO2',           V('s_vs_etco2')],
+    ['第二頁','FOLLOW_COMMAND',    '能否遵從指令',             YN(R('obey'))],
+    ['第二頁','TTM',               'TTM',                  YN(R('ttm'))],
+    ['第二頁','TTM_NO_REASON',     'TTM未執行原因',           g(R('ttm') === '否', R('ttm_no'))],
+    ['第二頁','TTM_EXCL_CRITERIA', 'TTM Exclusion criteria', g(R('ttm_no') === '病人符合Exclusion criteria，不執行TTM', R('ttm_excl'))],
+    ['第二頁','TTM_EXCL_OTHER',    'TTM Exclusion-其他說明', g(R('ttm_excl') === '其他', V('f_ttm_excl_other'))],
+    ['第二頁','CA_CAUSE',          'Cardiac arrest cause', R('cause')],
+    ['第二頁','CA_CAUSE_OTHER',    'Cause-其他說明',        g(R('cause') === 'Other', V('f_cause_other'))],
+    ['第二頁','PCPS_ACTIVATED',    '是否啟動PCPS',           YN(R('pcps'))],
+    ['第二頁','PCI_PERFORMED',     '是否執行PCI',            YN(R('pci'))],
+    ['第二頁','TEE_PERFORMED',     '是否執行TEE',            YN(R('tee'))],
+    ['第二頁','REMARK',            '補充說明',                 V('s_remark').replace(/\r?\n/g,' ')],
+
+
+    /* ===== ★ v4 外傷模組 =====
+       發生機轉 ≠ 外傷 時，以下所有欄位一律輸出 null（畫面隱藏但保留值） */
+    ['外傷-啟動','TR_ACTIVATION',     '重大外傷啟動條件',       g(t, tr_act_no.checked ? '未達啟動條件' : CKS('tr_act'))],
+
+    ['外傷-MIST','TR_M_TYPE',         'M 受傷機轉',             g(t, R('tr_m'))],
+    ['外傷-MIST','TR_I_REGION',       'I 受傷部位',             g(t, CKS('tr_i'))],
+    ['外傷-MIST','TR_S_SYMPTOM',      'S 主訴症狀',             g(t, SAN(V('tr_s_sx')))],
+    ['外傷-MIST','TR_S_VS_STATUS',    'S 到院前生命徵象狀態',   g(t, R('tr_s_vs_st'))],
+    ['外傷-MIST','TR_S_SBP',          'S 到院前 SBP',           g(t && R('tr_s_vs_st') === '有紀錄', V('tr_s_sbp'))],
+    ['外傷-MIST','TR_S_HR',           'S 到院前 HR',            g(t && R('tr_s_vs_st') === '有紀錄', V('tr_s_hr'))],
+    ['外傷-MIST','TR_S_RR',           'S 到院前 RR',            g(t && R('tr_s_vs_st') === '有紀錄', V('tr_s_rr'))],
+    ['外傷-MIST','TR_S_SPO2',         'S 到院前 SpO2',          g(t && R('tr_s_vs_st') === '有紀錄', V('tr_s_spo2'))],
+    ['外傷-MIST','TR_S_GCS_E',        'S 到院前 GCS-E',         g(t && R('tr_s_vs_st') === '有紀錄', V('tr_s_gcs_e'))],
+    ['外傷-MIST','TR_S_GCS_V',        'S 到院前 GCS-V',         g(t && R('tr_s_vs_st') === '有紀錄', V('tr_s_gcs_v'))],
+    ['外傷-MIST','TR_S_GCS_M',        'S 到院前 GCS-M',         g(t && R('tr_s_vs_st') === '有紀錄', V('tr_s_gcs_m'))],
+    ['外傷-MIST','TR_S_GCS_EVM',      'S 到院前 GCS-EVM',       g(t && R('tr_s_vs_st') === '有紀錄', gcsEVM('tr_s_gcs'))],
+    ['外傷-MIST','TR_S_GCS_TOTAL',    'S 到院前 GCS-總分',      g(t && R('tr_s_vs_st') === '有紀錄', gcsTotal('tr_s_gcs'))],
+    ['外傷-MIST','TR_T_PREHOSP',      'T 到院前處置',           g(t, CKS('tr_t'))],
+    ['外傷-MIST','TR_T_O2_ROUTE',     'T 給氧方式',             g(t && tr_t_o2.checked, R('tr_t_o2way'))],
+    ['外傷-MIST','TR_T_TQ_TIME',      'T 上止血帶時間',         g(t && tr_t_tq.checked, V('tr_t_tqtime'))],
+
+    ['外傷-到院','TR_ED_SBP',         '到院時 SBP',             g(t && !isOHCA, V('tr_ed_sbp'))],
+    ['外傷-到院','TR_ED_HR',          '到院時 HR',              g(t && !isOHCA, V('tr_ed_hr'))],
+    ['外傷-到院','TR_ED_RR',          '到院時 RR',              g(t && !isOHCA, V('tr_ed_rr'))],
+    ['外傷-到院','TR_ED_SPO2',        '到院時 SpO2',            g(t && !isOHCA, V('tr_ed_spo2'))],
+    ['外傷-到院','TR_ED_GCS_E',       '到院時 GCS-E',           g(t, V('tr_ed_gcs_e'))],
+    ['外傷-到院','TR_ED_GCS_V',       '到院時 GCS-V',           g(t, V('tr_ed_gcs_v'))],
+    ['外傷-到院','TR_ED_GCS_M',       '到院時 GCS-M',           g(t, V('tr_ed_gcs_m'))],
+    ['外傷-到院','TR_ED_GCS_EVM',     '到院時 GCS-EVM',         g(t, gcsEVM('tr_ed_gcs'))],
+    ['外傷-到院','TR_ED_GCS_TOTAL',   '到院時 GCS-總分',        g(t, gcsTotal('tr_ed_gcs'))],
+    ['外傷-到院','TR_SOL_PUPIL',      '到院時-瞳孔對光反射',    g(tm3, SOL('瞳孔對光反射'))],
+    ['外傷-到院','TR_SOL_RESP',       '到院時-自主呼吸動作',    g(tm3, SOL('自主呼吸動作'))],
+    ['外傷-到院','TR_SOL_ECG',        '到院時-心電活性',        g(tm3, SOL('心電活性'))],
+    ['外傷-到院','TR_SOL_MOVE',       '到院時-肢體活動',        g(tm3, SOL('肢體活動'))],
+    ['外傷-到院','TR_SOL_NONE',       '到院時-生命跡象皆無',    g(tm3, CB('tr_sol_none'))],
+
+    ['外傷-XABCDE','TR_X_BLEEDING',   'X 有無明顯外出血',       g(t, R('tr_x') === '有' ? 'Y' : R('tr_x') === '無' ? 'N' : '')],
+    ['外傷-XABCDE','TR_X_TX',         'X 出血處置',             g(t && R('tr_x') === '有', CKS('tr_x_tx'))],
+    ['外傷-XABCDE','TR_A_PATENT',     'A 呼吸道是否順暢',       g(t, YN(R('tr_a')))],
+    ['外傷-XABCDE','TR_A_TX',         'A 進階氣道',             g(t && R('tr_a') === '否', R('tr_a_tx'))],
+    ['外傷-XABCDE','TR_A_TX_OTHER',   'A 進階氣道-其他說明',    g(t && R('tr_a') === '否' && R('tr_a_tx') === '其他', V('tr_a_other'))],
+    ['外傷-XABCDE','TR_B_VENT',       'B 通氣是否順暢',         g(t, YN(R('tr_b')))],
+    ['外傷-XABCDE','TR_B_NEEDLE',     'B 針刺減壓',             g(t && R('tr_b') === '否', CB('tr_b_needle'))],
+    ['外傷-XABCDE','TR_B_NEEDLE_SIDE','B 針刺減壓-側別',        g(t && R('tr_b') === '否' && tr_b_needle.checked, R('tr_b_needle_side'))],
+    ['外傷-XABCDE','TR_B_FINGER',     'B 指式胸廓造口',         g(t && R('tr_b') === '否', CB('tr_b_finger'))],
+    ['外傷-XABCDE','TR_B_FINGER_SIDE','B 指式胸廓造口-側別',    g(t && R('tr_b') === '否' && tr_b_finger.checked, R('tr_b_finger_side'))],
+    ['外傷-XABCDE','TR_C_PERFUSION',  'C 循環是否足夠',         g(t, YN(R('tr_c')))],
+    ['外傷-XABCDE','TR_C_EFAST_PERI', 'C eFAST-心包',           g(t && R('tr_c') === '否', R('tr_c_peri'))],
+    ['外傷-XABCDE','TR_C_EFAST_ABD',  'C eFAST-腹腔',           g(t && R('tr_c') === '否', R('tr_c_abd'))],
+    ['外傷-XABCDE','TR_C_EFAST_THO',  'C eFAST-胸腔',           g(t && R('tr_c') === '否', R('tr_c_tho'))],
+    ['外傷-XABCDE','TR_C_MTP',        'C 啟動MTP',              g(t && R('tr_c') === '否', CB('tr_c_mtp'))],
+    ['外傷-XABCDE','TR_C_THORACOTOMY','C 急診開胸',             g(t && R('tr_c') === '否', CB('tr_c_thora'))],
+    ['外傷-XABCDE','TR_C_REBOA',      'C REBOA',                g(t && R('tr_c') === '否', CB('tr_c_reboa'))],
+    ['外傷-XABCDE','TR_C_REBOA_ZONE', 'C REBOA-Zone',           g(t && R('tr_c') === '否' && tr_c_reboa.checked, R('tr_c_reboa_zone'))],
+    ['外傷-XABCDE','TR_D_PUPIL_L',    'D 瞳孔-左 (mm)',         g(t, V('tr_d_pl'))],
+    ['外傷-XABCDE','TR_D_PUPIL_R',    'D 瞳孔-右 (mm)',         g(t, V('tr_d_pr'))],
+    ['外傷-XABCDE','TR_D_LIGHT_L',    'D 對光反射-左',          g(t, V('tr_d_light_l') === '有' ? 'Y' : V('tr_d_light_l') === '無' ? 'N' : '')],
+    ['外傷-XABCDE','TR_D_LIGHT_R',    'D 對光反射-右',          g(t, V('tr_d_light_r') === '有' ? 'Y' : V('tr_d_light_r') === '無' ? 'N' : '')],
+    ['外傷-XABCDE','TR_D_MOVE',       'D 四肢是否有活動',       g(t, R('tr_d_move') === '有' ? 'Y' : R('tr_d_move') === '無' ? 'N' : '')],
+    ['外傷-XABCDE','TR_E_TEMP',       'E 體溫 (℃)',            g(t, V('tr_e_temp'))],
+    ['外傷-XABCDE','TR_E_EXAM',       'E 四肢及背部外觀',       g(t, R('tr_e_exam'))],
+    ['外傷-XABCDE','TR_E_EXAM_NOTE',  'E 外觀異常描述',         g(t && R('tr_e_exam') === '異常', SAN(V('tr_e_note')))],
+
+    ['外傷-診斷','TR_DX',             '急診暫定診斷',           g(t, CKS('tr_dx') + (tr_dx_other.checked ? (CKS('tr_dx') ? ';' : '') + '其他' : ''))],
+    ['外傷-診斷','TR_DX_OTHER',       '診斷-其他說明',          g(t && tr_dx_other.checked, SAN(V('tr_dx_other_txt')))],
+    ['外傷-診斷','TR_DX_TEXT',        '診斷補充描述',           g(t, SAN(V('tr_dx_text')))],
+
+    ['外傷-去向','TR_DISPOSITION',    '離開急診去向',           g(t, R('tr_disp'))],
+    ['外傷-去向','TR_DISP_OTHER',     '去向-其他說明',          g(t && R('tr_disp') === '其他', SAN(V('tr_disp_other')))],
+
+    ['系統','EXPORT_TIME',       '輸出時間',                 new Date().toLocaleString('sv-SE')]
+  ];
+}
+
+function esc(s, d){
+  s = String(s == null ? '' : s).trim();
+  if(s === '') return 'null';     // ★ 空值一律輸出 null（不加引號，供下游判定 NULL）
+  if(d === ','){ return /[",\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s; }
+  return s.replace(/\|/g,'／');   // pipe 模式：把資料裡的 | 換掉，避免破欄
+}
+function buildText(){
+  const d = R('delim') || '|';
+  const F = buildRows();
+  colCount.textContent = F.length;
+  const head = F.map(x=>x[1]).join(d);
+  const body = F.map(x=>esc(x[3], d)).join(d);
+  return optHeader.checked ? head + '\n' + body : body;
+}
+
+/* 【檢視 1】對照表 — 人看的，也是給資訊室的資料字典 */
+function buildTable(){
+  const F = buildRows();
+  colCount.textContent = F.length;
+  let last = '', rows = '';
+  F.forEach((r,i)=>{
+    if(r[0] !== last){
+      rows += `<tr class="grp"><td colspan="4">${r[0]}</td></tr>`;
+      last = r[0];
+    }
+    const v = String(r[3]).trim();
+    rows += `<tr><td class="idx">${i+1}</td><td class="key">${r[1]}</td>`
+          + `<td>${r[2]}</td>`
+          + `<td class="${v===''?'nul':'val'}">${v===''?'null':v}</td></tr>`;
+  });
+  return `<table class="dict"><thead><tr><th>#</th><th>欄位名 (DB)</th>`
+       + `<th>表單上的名稱</th><th>這筆的值</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+/* 【檢視 3】人可讀文字報告 — 可貼進病歷或交班用 */
+function buildReport(){
+  const F = buildRows();
+  colCount.textContent = F.length;
+  let out = '【心肺復甦紀錄 CPCR】\n', last = '';
+  F.forEach(r=>{
+    if(r[0] !== last){ out += `\n── ${r[0]} ──\n`; last = r[0]; }
+    const v = String(r[3]).trim();
+    if(v === '') return;                       // 空值不列印，只看有填的
+    out += `  ${(r[2]+'：').padEnd(30,'　')}${v}\n`;
+  });
+  return out;
+}
+
+/* 存檔流程：檢核 → 有 E 就擋下；只有 W 則詢問；皆無問題直接輸出 */
+function generateText(){
+  const L = validate();
+  if(L.length){
+    showErrorBox(L, doOutput);
+    return;
+  }
+  doOutput();
+}
+function doOutput(){
+  renderOutput();
+  outputPane.classList.remove('hidden');
+  outputPane.scrollIntoView({behavior:'smooth'});
+}
+
+function renderOutput(){
+  const m = R('viewmode') || 'table';
+  outTable.classList.toggle('hidden', m !== 'table');
+  outText.classList.toggle('hidden',  m === 'table');
+  delimBox.classList.toggle('hidden', m !== 'line');
+  if(m === 'table')       outTable.innerHTML = buildTable();
+  else if(m === 'line')   outText.value = buildText();
+  else                    outText.value = buildReport();
+}
+
+function downloadFile(){
+  const m = R('viewmode') || 'table';
+  const p = current || {chartNo:'NA'};
+  const stamp = new Date().toISOString().slice(0,10);
+  let content, ext;
+  if(m === 'line'){
+    content = buildText();
+    ext = (R('delim') === ',') ? 'csv' : 'txt';
+  }else if(m === 'report'){
+    content = buildReport(); ext = 'txt';
+  }else{
+    // 對照表 → 匯出成直式 CSV（每欄一列），方便當規格書交給資訊室
+    const F = buildRows();
+    /* ★ v5.5：原本 esc(r[3]) 之後又整列再 esc 一次，
+       含逗號的自由文字會被雙重轉義（a,b → "a,b" → """a,b"""）。
+       改為整列只 esc 一次。 */
+    content = '序號,分組,欄位名,表單上的名稱,值\n'
+      + F.map((r,i)=>[i+1,r[0],r[1],r[2],r[3]].map(x=>esc(x,',')).join(',')).join('\n');
+    ext = 'csv';
+  }
+  const blob = new Blob(["\ufeff"+content], {type:'text/plain;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `CPCR_${p.chartNo}_${stamp}_${m}.${ext}`;
+  a.click();
+}
+
+/* ================================================================
+   ★★ 外傷模組（v4）★★
+   顯示條件總則：
+     .grp-mist → 發生機轉 = 外傷（OHCA／IHCA 皆適用）
+     .grp-sol  → 發生機轉 = 外傷 AND Cardiac arrest = OHCA
+   非外傷時：第三頁 tab 停用，所有外傷欄位輸出一律 null
+================================================================= */
+/* ★ 本區塊自備工具函式（function 宣告會被 hoist），
+   刻意不使用檔案後段的 const V()/R()，避免又踩到暫時性死區。 */
+function trV(id){ const e = document.getElementById(id); return e ? (e.value||'').trim() : ''; }
+function trR(n){  const e = document.querySelector('input[name='+n+']:checked'); return e ? e.value : ''; }
+
+/* ★ 必須用 function 宣告（會被 hoist），且直接讀 DOM 不依賴 trR()，
+   因為載入時 applyMode() 會比 trR() 的 const 宣告更早執行。 */
+function isTrauma(){ const e = document.querySelector('input[name=mech]:checked');   return !!e && e.value === '外傷'; }
+function isOHCAv(){  const e = document.querySelector('input[name=camode]:checked'); return !!e && e.value === 'OHCA'; }
+
+
+/* ============ ★ GCS：E / V / M 三分項 ============
+   E 1–4、V 1–5 或 T（已插管無法評估）、M 1–6
+   總分自動計算；V=T 時以 1 計並在總分後標 T（例：3T、8T）
+   OHCA 依定義為 E1V1M1＝3，自動帶入並鎖定 */
+function fillGCS(){
+  const opt = a => '<option value=""></option>' + a.map(v=>`<option value="${v}">${v}</option>`).join('');
+  ['tr_s_gcs_e','tr_ed_gcs_e'].forEach(id=>document.getElementById(id).innerHTML = opt([1,2,3,4]));
+  ['tr_s_gcs_v','tr_ed_gcs_v'].forEach(id=>document.getElementById(id).innerHTML = opt([1,2,3,4,5,'T']));
+  ['tr_s_gcs_m','tr_ed_gcs_m'].forEach(id=>document.getElementById(id).innerHTML = opt([1,2,3,4,5,6]));
+}
+function gcsTotal(pfx){
+  const e = trV(pfx+'_e'), v = trV(pfx+'_v'), m = trV(pfx+'_m');
+  if(!e || !v || !m) return '';
+  const vNum = (v === 'T') ? 1 : Number(v);
+  return (Number(e) + vNum + Number(m)) + (v === 'T' ? 'T' : '');
+}
+function gcsEVM(pfx){
+  const e = trV(pfx+'_e'), v = trV(pfx+'_v'), m = trV(pfx+'_m');
+  return (e && v && m) ? `E${e}V${v}M${m}` : '';
+}
+function calcGCS(){
+  tr_s_gcs_total.value  = gcsTotal('tr_s_gcs');
+  tr_ed_gcs_total.value = gcsTotal('tr_ed_gcs');
+}
+fillGCS();
+
+function applyMech(){
+  const t = isTrauma();
+  /* ★ 第三頁 tab 常駐顯示（避免醫師找不到），但依發生機轉切換兩種狀態：
+       非外傷 → 灰色停用，點了只跳提示，輸出全部 null
+       外傷   → 啟用並標紅「●必填」，存檔時強制檢核 */
+  tab3.classList.toggle('off', !t);
+  tab3req.classList.toggle('hidden', !t);
+  if(!t && !page3.classList.contains('hidden')) showPage(1);   // 已在第三頁時改選非外傷 → 退回第一頁
+  applyMistVis();
+}
+
+function openTrauma(){
+  if(!isTrauma()){
+    alert('第三頁「外傷」只給外傷個案填寫。\n\n請先在第一頁把「發生機轉」選為「外傷」。');
+    showPage(1);
+    return;
+  }
+  showPage(3);
+}
+
+/* 外傷 → MIST 四列顯示；外傷 AND OHCA → 到院時生命跡象顯示 */
+function applyMistVis(){
+  const t = isTrauma();
+  /* MIST 四列：外傷即顯示（OHCA／IHCA 皆適用）
+     到院時生命跡象：仍限 OHCA —— IHCA 病人是活著進急診的，此欄無意義 */
+  document.querySelectorAll('.grp-mist').forEach(e=>e.classList.toggle('hidden', !t));
+  document.querySelectorAll('.grp-sol').forEach(e=>e.classList.toggle('hidden', !(t && isOHCAv())));
+  applyEdVital();
+  applySol();
+}
+
+/* 到院時生命徵象：OHCA 依定義為「無」→ 鎖定並輸出 null；GCS 自動帶 3 */
+let _gcsAuto = false;          /* ★ 記住目前的 E1V1M1 是不是系統自動帶的 */
+function applyEdVital(){
+  const ohca = isOHCAv();
+  document.querySelectorAll('.tr_ed_vs').forEach(e=>{
+    e.disabled = ohca;
+    e.classList.toggle('tr-na', ohca);
+    if(ohca) e.value = '';
+    e.placeholder = ohca ? '無' : '';
+  });
+  document.querySelectorAll('.edgcs').forEach(e=>{
+    e.disabled = ohca; e.classList.toggle('tr-na', ohca);
+  });
+  /* OHCA 依定義 E1V1M1；離開 OHCA 時必須把自動帶的值清掉，
+     否則 IHCA 病人會殘留 GCS=3 這種錯誤資料（且 validate 抓不到） */
+  if(ohca){
+    tr_ed_gcs_e.value='1'; tr_ed_gcs_v.value='1'; tr_ed_gcs_m.value='1';
+    _gcsAuto = true;
+  }else if(_gcsAuto){
+    tr_ed_gcs_e.value=''; tr_ed_gcs_v.value=''; tr_ed_gcs_m.value='';
+    _gcsAuto = false;
+  }
+  tr_ed_gcs_total.classList.toggle('tr-na', ohca);
+  calcGCS();
+  document.querySelectorAll('.grp-ohca-na').forEach(e=>e.classList.toggle('hidden', !ohca));
+}
+
+/* 啟動條件：「未達啟動條件」與五條互斥 */
+function applyAct(){
+  if(tr_act_no.checked){
+    document.querySelectorAll('.tr_act').forEach(c=>c.checked=false);
+  }else if([...document.querySelectorAll('.tr_act')].some(c=>c.checked)){
+    tr_act_no.checked = false;
+  }
+}
+
+/* MIST 內部連動 */
+function applyMist(){
+  const show=(sel,c)=>document.querySelectorAll(sel).forEach(x=>x.classList.toggle('hidden',!c));
+  show('.grp-t-o2',    tr_t_o2.checked);
+  show('.grp-t-tq',    tr_t_tq.checked);
+  /* 到院前生命徵象狀態：選「已無生命徵象」或「無到院前紀錄」→ 一鍵清空並反灰鎖定
+     （含 SBP／HR／RR／SpO2 與 GCS 的 E／V／M 三分項） */
+  const st = trR('tr_s_vs_st');
+  const lock = (st === '到院前已無生命徵象' || st === '無到院前紀錄');
+  document.querySelectorAll('.tr_s_vs').forEach(e=>{
+    e.disabled = lock; e.classList.toggle('tr-na', lock); if(lock) e.value = '';
+  });
+  tr_s_gcs_total.classList.toggle('tr-na', lock);
+  calcGCS();
+}
+
+/* Signs of life：「以上皆無」與四項互斥。
+   ★ 刻意「不」連動 D 神經學：兩處各自獨立填寫（需求明訂）。 */
+function applySol(){
+  if(tr_sol_none.checked) document.querySelectorAll('.tr_sol').forEach(c=>c.checked=false);
+  else if([...document.querySelectorAll('.tr_sol')].some(c=>c.checked)) tr_sol_none.checked=false;
+}
+
+
+/* XABCDE：評估 → 處置 兩層 */
+function applyXABCDE(){
+  const show=(sel,c)=>document.querySelectorAll(sel).forEach(x=>x.classList.toggle('hidden',!c));
+  show('.grp-x',        trR('tr_x') === '有');
+  show('.grp-a',        trR('tr_a') === '否');
+  show('.grp-a-other',  trR('tr_a') === '否' && trR('tr_a_tx') === '其他');
+  show('.grp-b',        trR('tr_b') === '否');
+  show('.grp-b-needle', trR('tr_b') === '否' && tr_b_needle.checked);
+  show('.grp-b-finger', trR('tr_b') === '否' && tr_b_finger.checked);
+  show('.grp-c',        trR('tr_c') === '否');
+  show('.grp-c-reboa',  trR('tr_c') === '否' && tr_c_reboa.checked);
+  show('.grp-e-abn',    trR('tr_e_exam') === '異常');
+}
+
+/* 診斷／去向的「其他」說明欄 */
+function applyDx(){
+  const show=(sel,c)=>document.querySelectorAll(sel).forEach(x=>x.classList.toggle('hidden',!c));
+  show('.grp-dx-other',   tr_dx_other.checked);
+  show('.grp-disp-other', trR('tr_disp') === '其他');
+}
+
+document.querySelectorAll('input[name=camode]')
+        .forEach(r => r.addEventListener('change', applyMistVis));
+applyMech(); applyMist(); applySol(); applyXABCDE(); applyDx();
+</script>
+</body>
+</html>

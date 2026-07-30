@@ -1,0 +1,19 @@
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 編輯器
+.vscode/
+.idea/
+*.swp
+*~
+
+# 暫存與草稿
+*.bak
+*.tmp
+draft/
+scratch/
+
+# 不要把舊版本檔案推上來——版本用 git tag 管理
+cpcr_form_mockup_v*.html
