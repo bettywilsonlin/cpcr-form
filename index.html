@@ -3,16 +3,29 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>心肺復甦紀錄 CPCR Form — UI Mockup v5.7</title>
+<title>心肺復甦紀錄 CPCR Form — UI Mockup v5.8</title>
 <!--
 ================================================================================
-  CPCR 表單 UI Mockup  (v5.7)  2026-07-30
+  CPCR 表單 UI Mockup  (v5.8)  2026-07-31
 
   用途：與資訊室溝通「表單應該長什麼樣子」，非正式系統。
   技術：單一 HTML 檔，無外部相依，離線可開。
 
   ★★ v5 主要變更：新增第三頁「外傷」模組 ★★
 ================================================================================
+
+【0】v5.8 變更
+
+  ▍新增 AED/Monitor use（是／否），位置在 Prehospital shockable rhythm 之前
+    輸出欄位 AED_MONITOR_USE，僅 OHCA。
+    理由：到院前若未使用 AED／monitor，就不會產生「可不可電擊」這件事。
+          舊設計沒有本欄，這些個案只能被迫在 shockable 欄填「否」，
+          統計時會與真正判讀為 Nonshockable 的個案混在一起，低估 shockable 比例。
+    連動：AED/Monitor use＝是 → 才顯示 Prehospital shockable rhythm；
+          選「否」或未選 → 該列隱藏（保留值），輸出 PREHOSP_SHOCKABLE 寫 null。
+    檢核：新增 E-P1-17（AED/Monitor use 未填）；
+          E-P1-12 改為只在 AED/Monitor use＝是 時才要求填 Prehospital shockable rhythm。
+    → 檢核總數 57 → 58 條（阻擋 48、提示 10）。欄位總數 113 → 114。
 
 【0】v5.7 變更
   ・sustained ROSC 欄位加註小字「(ROSC＝恢復自主循環)」。
@@ -637,8 +650,24 @@ input.n3 { width:48px; }
         </div>
       </div>
 
-      <!-- (11) ★改：Prehospital shockable rhythm（取代原 Initial rhythm 兩層） -->
+      <!-- (11a) ★v5.8新增：AED/Monitor use — Prehospital shockable rhythm 的閘門
+           理由：到院前若未使用 AED／monitor，根本不會產生「可不可電擊」這件事。
+                 沒有本欄時，這些個案只能被迫填「否」，統計上會被誤併入
+                 Nonshockable，低估 shockable 比例。
+           行為：選「否」或未選 → 下方 Prehospital shockable rhythm 整列隱藏
+                 （隱藏但保留值），輸出 PREHOSP_SHOCKABLE 寫 null。
+                 此行為不在畫面上標示，僅記於原始碼。 -->
       <div class="row grp-ohca">
+        <div class="lbl">AED/Monitor use：</div>
+        <div class="fld">
+          <label class="ck"><input type="radio" name="aeduse" value="是" onchange="applyAedUse()"> 是</label>
+          <label class="ck"><input type="radio" name="aeduse" value="否" onchange="applyAedUse()"> 否</label>
+        </div>
+      </div>
+
+      <!-- (11) ★改：Prehospital shockable rhythm（取代原 Initial rhythm 兩層）
+           ★v5.8：改為僅在 AED/Monitor use＝是 時顯示 -->
+      <div class="row grp-ohca grp-aed hidden">
         <div class="lbl">Prehospital shockable rhythm：</div>
         <div class="fld">
           <label class="ck"><input type="radio" name="preshock" value="是"> 是</label>
@@ -1275,6 +1304,23 @@ function applyMode(){
 
   calcNoFlow();
   applyWitness();
+  applyAedUse();
+}
+
+/* ★v5.8：AED/Monitor use＝是 才顯示 Prehospital shockable rhythm。
+   選「否」或未選時隱藏該列（隱藏但保留值，輸出端由閘門寫 null）。
+
+   ★ 兩個必須遵守的寫法限制：
+     1. 必須用 function 宣告（會被 hoist），且<b>直接讀 DOM</b>，不可呼叫 R()——
+        R() 是 const 箭頭函式，宣告位置在本函式之後，
+        而載入時 applyMode() → applyAedUse() 會比 R() 的宣告更早執行，
+        用了會丟 ReferenceError 並中斷整份 script（畫面出得來但全部失效）。
+     2. 該列同時掛 .grp-ohca 與 .grp-aed，兩個 toggle 會互相覆蓋
+        → 這裡必須把 OHCA 條件一起判斷，否則 IHCA 模式下會被重新叫出來。 */
+function applyAedUse(){
+  const e  = document.querySelector('input[name=aeduse]:checked');
+  const on = isOHCAv() && !!e && e.value === '是';
+  document.querySelectorAll('.grp-aed').forEach(x => x.classList.toggle('hidden', !on));
 }
 
 /* 發生地點選 Other／其他 才出現說明欄（OHCA、IHCA 兩組各自判斷） */
@@ -1524,9 +1570,13 @@ function validate(){
           'OHCA 必填：消防局119／民間救護車／自行就醫／轉院。', 'input[name=arrive]');
     if(!R('bcpr'))
       add('E-P1-11', 'Bystander CPR', 'OHCA 必填：EMS 到達前是否有人壓胸。', 'input[name=bcpr]');
-    if(!R('preshock'))
+    if(!R('aeduse'))
+      add('E-P1-17', 'AED/Monitor use',
+          'OHCA 必填：到院前是否有使用 AED／monitor。選「否」時下方節律欄免填。',
+          'input[name=aeduse]');
+    if(R('aeduse') === '是' && !R('preshock'))
       add('E-P1-12', 'Prehospital shockable rhythm',
-          'OHCA 必填，不因到院方式豁免。自行就醫者請填到院後第一筆節律是否可電擊。',
+          '使用了 AED／monitor 就必須判讀，不因到院方式豁免。自行就醫者請填到院後第一筆節律是否可電擊。',
           'input[name=preshock]');
     if(!R('airway'))
       add('E-P1-13', '到ER前airway',
@@ -1697,7 +1747,7 @@ function validate(){
        沒 sustained ROSC、也沒上 ECPR。罕見但真實，硬擋會擋掉正確資料。
        若院內決定一律不接受此組合，把下面的 'W-SYS-02' 改成 'E-SYS-02' 即可。
      ※ 這兩欄不可合併：非 ECPR 個案下兩者高度相關，但 ECPR 個案下會分岔，
-       合併會讓 ECPR 這一群個案無法被正確描述。 */
+       合併會讓 ECPR 這一群（本院研究重點）無法被正確描述。 */
   if(R('death') === '否' && R('rosc') === '否' && !s_ecpr.checked)
     add('W-SYS-02', '死亡／ROSC／ECPR',
         '「是否宣布死亡」選否、「sustained ROSC」也選否，但「使用ECPR」未勾選。'
@@ -1868,7 +1918,8 @@ function buildRows(){
     ['第一頁','EMT_ARRIVAL_TIME',  'EMT Arrived Time',     g(isOHCA, tm('f_emt_date','f_emt_time'))],
     ['第一頁','PREHOSP_AIRWAY',    '到ER前airway',           g(isOHCA, R('airway'))],
     ['第一頁','PREHOSP_AUTO_VENT', '使用自動給氧機',           g(isOHCA, YN(R('autovent')))],
-    ['第一頁','PREHOSP_SHOCKABLE', 'Prehospital shockable rhythm', g(isOHCA, YN(R('preshock')))],
+    ['第一頁','AED_MONITOR_USE',   'AED/Monitor use',      g(isOHCA, YN(R('aeduse')))],
+    ['第一頁','PREHOSP_SHOCKABLE', 'Prehospital shockable rhythm', g(isOHCA && R('aeduse') === '是', YN(R('preshock')))],
     ['第一頁','IHCA_INITIAL_RHYTHM','Initial Rhythm (IHCA)', g(isIHCA, R('rhythm_i'))],
     ['第一頁','PREHOSP_ETCO2_REC', '到ER前Initial EtCO2',    g(isOHCA, R('pre_etco2'))],
     ['第一頁','PREHOSP_ETCO2_VAL', '到ER前EtCO2數值',        g(isOHCA && R('pre_etco2') === '有紀錄', V('f_pre_etco2_val'))],
