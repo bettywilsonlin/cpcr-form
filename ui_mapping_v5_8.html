@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CPCR 表單 UI 控件語意對照表（現行版 → v5.8）</title>
+<!--
+================================================================================
+  CPCR 表單 UI 控件語意對照表
+  來源：現行 CPCR 表單畫面（第一頁／第二頁截圖）  vs  cpcr_form_mockup_v5_8.html
+  用途：交給資訊室做改版對照，逐一列出「原控件 → 新控件」的名稱、型別、選項與位置變更。
+  說明：欄位代碼（DB 欄位）沿用 mockup 內 buildRows() 的英文欄名，輸出檔欄位即此代碼。
+================================================================================
+-->
+<style>
+  :root{
+    --ink:#1b1b1b; --sub:#5a5a5a; --line:#c9c9c9; --bg:#fff;
+    --keep:#2e7d32; --rename:#1565c0; --ctrl:#6a1b9a; --move:#00838f;
+    --del:#c62828; --new:#ef6c00;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:24px 28px 60px;background:var(--bg);color:var(--ink);
+       font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+       font-size:14px;line-height:1.55}
+  h1{font-size:21px;margin:0 0 4px}
+  h2{font-size:17px;margin:34px 0 8px;padding-bottom:5px;border-bottom:2px solid var(--ink)}
+  h3{font-size:14px;margin:20px 0 6px;color:var(--sub)}
+  .meta{color:var(--sub);font-size:12.5px;margin-bottom:16px}
+  .box{border:1px solid var(--line);background:#fafafa;padding:12px 14px;margin:14px 0;font-size:13px}
+  .box b{color:var(--ink)}
+  table{border-collapse:collapse;width:100%;margin:10px 0 4px;font-size:12.7px}
+  th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top;text-align:left}
+  th{background:#eeeeee;font-weight:600;white-space:nowrap}
+  td.n{text-align:center;color:var(--sub);width:34px}
+  td.code{font-family:Consolas,"Courier New",monospace;font-size:11.6px;white-space:nowrap}
+  td.arrow{text-align:center;color:var(--sub);width:26px;font-weight:700}
+  tr.del-row td{background:#fdf1f1}
+  tr.new-row td{background:#fff7ed}
+  .tag{display:inline-block;padding:1px 6px;border-radius:3px;font-size:11px;
+       color:#fff;white-space:nowrap;font-weight:600}
+  .t-keep{background:var(--keep)} .t-rename{background:var(--rename)}
+  .t-ctrl{background:var(--ctrl)} .t-move{background:var(--move)}
+  .t-del{background:var(--del)} .t-new{background:var(--new)}
+  .legend span{margin-right:14px;display:inline-block;margin-bottom:4px}
+  .old{color:var(--sub)}
+  .note{color:var(--sub);font-size:11.8px}
+  button{font:inherit;padding:6px 14px;border:1px solid var(--ink);background:#fff;cursor:pointer}
+  button:hover{background:#f0f0f0}
+  @media print{ button{display:none} body{padding:0} }
+</style>
+</head>
+<body>
+
+<h1>CPCR 表單 UI 控件語意對照表</h1>
+<div class="meta">
+  現行系統畫面（第一頁／第二頁） → UI Mockup v5.8　│　製表日期 2026-07-31<br>
+  對照依據：現行表單截圖　vs　<code>cpcr_form_mockup_v5_8.html</code>
+</div>
+
+<div class="box">
+  <b>怎麼看這張表</b><br>
+  ・一列＝現行畫面上的一個控件。左半是<b>現在的樣子</b>，右半是<b>改版後的樣子</b>。<br>
+  ・<b>欄位代碼</b>是輸出檔（CSV／pipe）的欄名，與 mockup 內 <code>buildRows()</code> 的英文欄名一致，可直接當資料庫欄位名。<br>
+  ・<b>刪除</b>的列右半留空；<b>新增</b>的列左半留空。<br>
+  ・「僅 OHCA／僅 IHCA」代表該控件只在對應模式下顯示；未顯示時輸出檔一律寫 <code>null</code>。
+</div>
+
+<div class="box">
+  <b>基準說明</b><br>
+  本表以 <b>cpcr_form_mockup_v5_8.html 為定案規格</b>，右半（改版後）即施工目標。
+  現行程式的選項、層級、控件型別若與 mockup 不同，<b>一律以 mockup 為準改過去</b>，不需保留舊行為。
+</div>
+
+<div class="box legend">
+  <b>變更類型：</b><br>
+  <span><span class="tag t-keep">維持</span> 名稱、型別、選項都不變</span>
+  <span><span class="tag t-rename">改名</span> 控件換名稱或換選項文字，語意相同或擴充</span>
+  <span><span class="tag t-ctrl">換控件</span> 控件型別改變（如 checkbox → radio、可輸入 → 唯讀）</span>
+  <span><span class="tag t-move">移位</span> 換頁或換區塊，控件本身不變</span>
+  <span><span class="tag t-del">刪除</span> 整個控件移除</span>
+  <span><span class="tag t-new">新增</span> 現行畫面沒有的控件</span>
+</div>
+
+<div style="margin:16px 0">
+  <button onclick="dl()">下載 CSV（給資訊室的對照檔）</button>
+</div>
+
+
+<!-- ============================ 第一頁 ============================ -->
+<h2>一、第一頁</h2>
+
+<table id="t1">
+<thead>
+<tr>
+  <th class="n">#</th>
+  <th style="width:15%">現行控件名稱</th>
+  <th style="width:19%">現行型別／選項</th>
+  <th class="arrow"></th>
+  <th style="width:15%">改版後控件名稱</th>
+  <th style="width:21%">改版後型別／選項</th>
+  <th style="width:12%">欄位代碼</th>
+  <th style="width:7%">變更</th>
+  <th>備註</th>
+</tr>
+</thead>
+<tbody>
+
+<tr>
+  <td class="n">1</td>
+  <td>發生機轉</td>
+  <td>勾選　非外傷／外傷</td>
+  <td class="arrow">→</td>
+  <td>發生機轉</td>
+  <td>單選　非外傷／外傷</td>
+  <td class="code">MECHANISM</td>
+  <td><span class="tag t-rename">改名</span></td>
+  <td>名稱不變，改為互斥單選；下方加外傷定義說明框（鈍性／爆炸戰傷／穿透性）。選「外傷」才會啟用第三頁外傷模組。</td>
+</tr>
+
+<tr class="del-row">
+  <td class="n">2</td>
+  <td>發生場景</td>
+  <td>自由文字（限十字、可填可不填）</td>
+  <td class="arrow">→</td>
+  <td colspan="2">（改由 #5「發生地點」結構化選項取代）</td>
+  <td class="code">—</td>
+  <td><span class="tag t-del">刪除</span></td>
+  <td>自由文字無法統計，改成固定選項。</td>
+</tr>
+
+<tr>
+  <td class="n">3</td>
+  <td>Cardiac arrest 當下發生場景</td>
+  <td>勾選　三選項：<br>
+      ・急診掛號前（含醫院其他地點）<br>
+      ・急診病患：已經在 resuscitation 中<br>
+      ・急診病患：未在 resuscitation 中</td>
+  <td class="arrow">→</td>
+  <td>Cardiac arrest</td>
+  <td>單選　二選項：<br>・OHCA<br>・IHCA</td>
+  <td class="code">CA_TYPE</td>
+  <td><span class="tag t-rename">改名</span></td>
+  <td><b>本欄是整頁條件顯示的總開關。</b>原「急診掛號前」≒ OHCA；原兩個 resuscitation 選項合併為 IHCA（兩者畫面本來就完全相同，區分無實益）。</td>
+</tr>
+
+<tr class="new-row">
+  <td class="n">4</td>
+  <td class="old">—</td>
+  <td class="old">—</td>
+  <td class="arrow">＋</td>
+  <td>到院方式</td>
+  <td>單選　消防局119／民間救護車／自行就醫／轉院</td>
+  <td class="code">ARRIVAL_MODE</td>
+  <td><span class="tag t-new">新增</span></td>
+  <td>僅 OHCA，且須與 OHCA 選項<b>同一行</b>顯示。</td>
+</tr>
+
+<tr class="new-row">
+  <td class="n">5</td>
+  <td class="old">—</td>
+  <td class="old">—</td>
+  <td class="arrow">＋</td>
+  <td>發生地點</td>
+  <td>單選，依模式切換兩組：<br>
+      <b>OHCA</b>：Home/Residence、Public/Commercial building、Street/Highway、Nursing home、Health care facility、Place of recreation、Other<br>
+      <b>IHCA</b>：急救區、觀察室、CT room、放射科、其他</td>
+  <td class="code">CA_PLACE<br>CA_PLACE_OTHER</td>
+  <td><span class="tag t-new">新增</span></td>
+  <td>取代原本的自由文字「發生場景」。選 Other／其他 才展開文字欄，且為必填。兩組共用同一個輸出欄位 CA_PLACE。</td>
+</tr>
+
+<tr>
+  <td class="n">6</td>
+  <td>病患共病</td>
+  <td>多選　無／糖尿病／高血壓／高血脂／癌症／慢性阻塞性肺疾病／氣喘／肝硬化／腎臟病／冠狀動脈疾病／其他＋文字</td>
+  <td class="arrow">→</td>
+  <td>病患共病</td>
+  <td>多選（選項完全不變）</td>
+  <td class="code">COMORBIDITY</td>
+  <td><span class="tag t-keep">維持</span></td>
+  <td>選項不動。版面上整塊<b>往上移，與第一列對齊</b>。</td>
+</tr>
+
+<tr>
+  <td class="n">7</td>
+  <td>Cardiac arrest time</td>
+  <td>日期選擇 ＋ 時間四碼 ＋ 勾選「時間不確定」</td>
+  <td class="arrow">→</td>
+  <td>Cardiac arrest time</td>
+  <td>同左（控件不變）</td>
+  <td class="code">CA_TIME<br>CA_TIME_UNCERTAIN</td>
+  <td><span class="tag t-keep">維持</span></td>
+  <td><b>新增連動：</b>勾「時間不確定」→ 時間欄清空並鎖定（日期保留）、Witness 自動設為「否」；取消勾選 → Witness 清空，強迫重新判斷。</td>
+</tr>
+
+<tr class="new-row">
+  <td class="n">8</td>
+  <td class="old">—</td>
+  <td class="old">—</td>
+  <td class="arrow">＋</td>
+  <td>CPCR開始狀況</td>
+  <td>單選　EMT已到場接手／民眾CPR／院內醫護CPR</td>
+  <td class="code">CPR_START_BY</td>
+  <td><span class="tag t-new">新增</span></td>
+  <td>IHCA 時不顯示「EMT已到場接手」。</td>
+</tr>
+
+<tr>
+  <td class="n">9</td>
+  <td>Witness</td>
+  <td>勾選　是／否</td>
+  <td class="arrow">→</td>
+  <td>Witness</td>
+  <td>單選　是／否</td>
+  <td class="code">WITNESS</td>
+  <td><span class="tag t-keep">維持</span></td>
+  <td>受 #7「時間不確定」連動控制。</td>
+</tr>
+
+<tr class="del-row">
+  <td class="n">10</td>
+  <td>Witness 場景：EMT接手後</td>
+  <td>勾選　是／否</td>
+  <td class="arrow">→</td>
+  <td colspan="2">（無對應控件）</td>
+  <td class="code">—</td>
+  <td><span class="tag t-del">刪除</span></td>
+  <td>語意併入 #8 CPCR開始狀況。</td>
+</tr>
+
+<tr>
+  <td class="n">11</td>
+  <td>Bystander CPR</td>
+  <td>勾選　是／否</td>
+  <td class="arrow">→</td>
+  <td>Bystander CPR</td>
+  <td>單選　是／否</td>
+  <td class="code">BYSTANDER_CPR</td>
+  <td><span class="tag t-keep">維持</span></td>
+  <td>僅 OHCA 顯示。</td>
+</tr>
+
+<tr>
+  <td class="n">12</td>
+  <td>Bystander CPR Started Time<br><span class="note">（場景選 resuscitation 兩項時，同一位置的標籤為「CPR開始時間」）</span></td>
+  <td>日期 ＋ 時間四碼<br><span class="note">（附屬在 Bystander CPR 之下）</span></td>
+  <td class="arrow">→</td>
+  <td><b>CPCR started time</b></td>
+  <td>日期 ＋ 時間四碼<br><span class="note">（獨立成一列，與 Bystander CPR 齊平）</span></td>
+  <td class="code">CPR_START_TIME</td>
+  <td><span class="tag t-rename">改名</span></td>
+  <td><b>語意擴充：</b>原本只指旁人開始壓胸的時間，現在是「本次 CPCR 開始的時間」，OHCA 與 IHCA <b>共用同一欄</b>（原 IHCA 的「CPR開始時間」已併入此欄）。<b>常駐顯示，不隨模式隱藏。</b></td>
+</tr>
+
+<tr class="new-row">
+  <td class="n">13</td>
+  <td class="old">No flow time（分鐘）</td>
+  <td class="old"><b>不是控件</b>——現行第一頁只有紅色說明小字，<b>沒有輸入框</b></td>
+  <td class="arrow">＋</td>
+  <td>No flow time（分鐘）</td>
+  <td>唯讀輸入框，系統自動計算</td>
+  <td class="code">NO_FLOW_MIN</td>
+  <td><span class="tag t-new">新增</span></td>
+  <td><b>第一頁新增顯示位置</b>，接在 CPCR started time 下方。計算式：<b>CPCR started time − Cardiac arrest time</b>。與第二頁 #33 是<b>同一個欄位</b>，兩處同步顯示，資料只存一份。</td>
+</tr>
+
+<tr>
+  <td class="n">14</td>
+  <td>EMT Arrived Time</td>
+  <td>日期 ＋ 時間四碼</td>
+  <td class="arrow">→</td>
+  <td>EMT Arrived Time</td>
+  <td>同左（控件不變）</td>
+  <td class="code">EMT_ARRIVAL_TIME</td>
+  <td><span class="tag t-keep">維持</span></td>
+  <td>僅 OHCA。到院方式＝「自行就醫」時<b>免填</b>（沒有 EMS 到場這件事）。</td>
+</tr>
+
+<tr>
+  <td class="n">15</td>
+  <td>AED/Monitor use</td>
+  <td>勾選　是／否<br><span class="note">選「是」才顯示下方 Initial rhythm 那一列；選「否」該列整列隱藏</span></td>
+  <td class="arrow">→</td>
+  <td>AED/Monitor use</td>
+  <td>單選　是／否<br><span class="note">選「是」才顯示 Prehospital shockable rhythm；選「否」該列隱藏</span></td>
+  <td class="code">AED_MONITOR_USE</td>
+  <td><span class="tag t-keep">維持</span></td>
+  <td><b>控件與連動邏輯完全沿用現行做法</b>，只有被它控制的下層欄位換掉（見 #17）。僅 OHCA。<br>
+      保留理由：到院前未使用 AED／monitor 時不會產生「可不可電擊」這件事，沒有本欄的話這些個案只能被迫填「否」，統計上會與真正判讀為 Nonshockable 的個案混在一起。</td>
+</tr>
+
+<tr class="del-row">
+  <td class="n">16</td>
+  <td>到院前是否有 IV/IO</td>
+  <td>勾選　是／否</td>
+  <td class="arrow">→</td>
+  <td colspan="2">（無對應控件）</td>
+  <td class="code">—</td>
+  <td><span class="tag t-del">刪除</span></td>
+  <td></td>
+</tr>
+
+<tr>
+  <td class="n">17</td>
+  <td>Initial rhythm (AED/Monitor)</td>
+  <td>勾選　兩層，且<b>整列受 AED/Monitor use＝是 控制</b>：<br>
+      第一層：Shockable／Nonshockable<br>
+      勾 Shockable → 展開 VT／Vf／沒AED紀錄<br>
+      勾 Nonshockable → 展開 PEA／asystole／沒AED紀錄</td>
+  <td class="arrow">→</td>
+  <td><b>Prehospital shockable rhythm</b></td>
+  <td>單選　是／否<br><span class="note">同樣受 AED/Monitor use＝是 控制</span></td>
+  <td class="code">PREHOSP_SHOCKABLE</td>
+  <td><span class="tag t-rename">改名</span></td>
+  <td><b>改法：</b>保留 AED/Monitor use 的閘門關係（#15 不動），只把被控制的這一列換掉——
+      <b>次層全部移除</b>（VT／Vf／PEA／asystole／沒AED紀錄），第一層改為是／否單選（Shockable＝是、Nonshockable＝否）。<br>
+      僅 OHCA。欄位下方說明小字：<b>自行就醫者填到院第一筆</b>。<br>
+      AED/Monitor use＝否時本欄隱藏，輸出 null。</td>
+</tr>
+
+<tr class="new-row">
+  <td class="n">18</td>
+  <td class="old">—</td>
+  <td class="old">—</td>
+  <td class="arrow">＋</td>
+  <td>Initial Rhythm</td>
+  <td>單選　PEA／Asystole／Pulseless VT／VF／未紀錄</td>
+  <td class="code">IHCA_INITIAL_RHYTHM</td>
+  <td><span class="tag t-new">新增</span></td>
+  <td>僅 IHCA。與 #17 是<b>兩個不同欄位</b>，不可合併（院內看得到完整節律，院外只判斷可不可電）。</td>
+</tr>
+
+<tr>
+  <td class="n">19</td>
+  <td>到ER前 airway</td>
+  <td>勾選　Supraglottic device (LMA, igel)／ETT／nil</td>
+  <td class="arrow">→</td>
+  <td>到ER前 airway</td>
+  <td>單選（選項不變）</td>
+  <td class="code">PREHOSP_AIRWAY</td>
+  <td><span class="tag t-keep">維持</span></td>
+  <td>僅 OHCA。</td>
+</tr>
+
+<tr class="new-row">
+  <td class="n">20</td>
+  <td class="old">—</td>
+  <td class="old">—</td>
+  <td class="arrow">＋</td>
+  <td>使用自動給氧機</td>
+  <td>單選　是／否</td>
+  <td class="code">PREHOSP_AUTO_VENT</td>
+  <td><span class="tag t-new">新增</span></td>
+  <td>僅 OHCA。</td>
+</tr>
+
+<tr>
+  <td class="n">21</td>
+  <td>到ER前 Initial EtCO2</td>
+  <td>勾選　未紀錄／有紀錄 ＋ 數值輸入</td>
+  <td class="arrow">→</td>
+  <td>到ER前 Initial EtCO2</td>
+  <td>單選　未紀錄／有紀錄 ＋ 數值輸入</td>
+  <td class="code">PREHOSP_ETCO2_REC<br>PREHOSP_ETCO2_VAL</td>
+  <td><span class="tag t-keep">維持</span></td>
+  <td>僅 OHCA。<b>新增行為：</b>選「未紀錄」時數值欄清空並反灰鎖定；選「有紀錄」則數值為必填。拆成兩個輸出欄位。</td>
+</tr>
+
+<tr class="del-row">
+  <td class="n">22</td>
+  <td>到ER前施打 Bosmin（支）</td>
+  <td>勾選　是＋數值／否／沒紀錄到</td>
+  <td class="arrow">→</td>
+  <td colspan="2">（無對應控件）</td>
+  <td class="code">—</td>
+  <td><span class="tag t-del">刪除</span></td>
+  <td></td>
+</tr>
+
+<tr class="del-row">
+  <td class="n">23</td>
+  <td>Mechanical CPR</td>
+  <td>勾選　是／否／沒紀錄到</td>
+  <td class="arrow">→</td>
+  <td colspan="2">（無對應控件）</td>
+  <td class="code">—</td>
+  <td><span class="tag t-del">刪除</span></td>
+  <td></td>
+</tr>
+
+<tr>
+  <td class="n">24</td>
+  <td class="old">日常生活功能<br><span class="note">（原本在第二頁）</span></td>
+  <td class="old">下拉　<b>CPC（Cerebral Performance Category）</b>五級：<br>
+      CPC1：conscious with normal function<br>
+      CPC2：conscious with moderate disability<br>
+      CPC3：conscious with severe disability<br>
+      CPC4：comatose or vegetative state<br>
+      CPC5：brain death</td>
+  <td class="arrow">→</td>
+  <td>日常生活功能 (mRS)</td>
+  <td>下拉　<b>mRS（modified Rankin Scale）</b>　0／1／2／3／4／5／6／不詳，選完即時顯示該級的完整定義</td>
+  <td class="code">MRS_BASELINE</td>
+  <td><span class="tag t-move">移位</span><span class="tag t-rename">改名</span></td>
+  <td><b>★ 換量表，不是只換位置：分級標準由 CPC 改為 mRS。</b>CPC 五級、mRS 0–6 共七級，無法一對一對映，欄位代碼因此另立為 MRS_BASELINE。<br><b>連帶修改：</b>TTM 排除條款中原「急救前已有失智或長期意識障礙(CPC ≧ 3)」一併改寫為敘述性文字（見 #39）。<br>另<b>由第二頁移到第一頁</b>右上「病患共病」區塊下方。語意明確化為<b>本次發病前</b>的基礎功能狀態。
+</tr>
+
+</tbody>
+</table>
+
+
+<!-- ============================ 第二頁 ============================ -->
+<h2>二、第二頁</h2>
+
+<table id="t2">
+<thead>
+<tr>
+  <th class="n">#</th>
+  <th style="width:15%">現行控件名稱</th>
+  <th style="width:19%">現行型別／選項</th>
+  <th class="arrow"></th>
+  <th style="width:15%">改版後控件名稱</th>
+  <th style="width:21%">改版後型別／選項</th>
+  <th style="width:12%">欄位代碼</th>
+  <th style="width:7%">變更</th>
+  <th>備註</th>
+</tr>
+</thead>
+<tbody>
+
+<tr>
+  <td class="n">25</td>
+  <td>到ER時間</td>
+  <td>日期 ＋ 時間四碼</td>
+  <td class="arrow">→</td>
+  <td>到ER時間</td>
+  <td>同左</td>
+  <td class="code">ER_TIME</td>
+  <td><span class="tag t-keep">維持</span></td>
+  <td></td>
+</tr>
+
+<tr>
+  <td class="n">26</td>
+  <td>日常生活功能</td>
+  <td>下拉　CPC</td>
+  <td class="arrow">→</td>
+  <td colspan="2">（量表改為 mRS 並移到第一頁，見上表 #24）</td>
+  <td class="code">MRS_BASELINE</td>
+  <td><span class="tag t-move">移位</span></td>
+  <td>第二頁此列整列移除。<b>注意是換量表（CPC → mRS），不是單純搬家。</b></td>
+</tr>
+
+<tr>
+  <td class="n">27</td>
+  <td>停止心臟按摩時間</td>
+  <td>日期 ＋ 時間四碼</td>
+  <td class="arrow">→</td>
+  <td>停止心臟按摩時間</td>
+  <td>同左</td>
+  <td class="code">CPR_STOP_TIME</td>
+  <td><span class="tag t-keep">維持</span></td>
+  <td>不論 ROSC 或死亡都必填（原註記保留）。</td>
+</tr>
+
+<tr>
+  <td class="n">28</td>
+  <td>CPCR停止以後，病患是否宣布死亡</td>
+  <td>勾選　是／否</td>
+  <td class="arrow">→</td>
+  <td>CPCR停止以後，病患是否宣布死亡</td>
+  <td>單選　是／否</td>
+  <td class="code">DEATH_DECLARED</td>
+  <td><span class="tag t-keep">維持</span></td>
+  <td><b>新增連動（選「是」時）：</b>sustained ROSC、使用ECPR、ROSC 後 vital signs、能否遵從指令 → 清空反灰鎖定且輸出 null；TTM 自動帶「否 → 病人死亡，不執行TTM」並鎖定；Cardiac arrest cause 仍可填且必填。取消「是」→ 全部解鎖並清空。</td>
+</tr>
+
+<tr>
+  <td class="n">29</td>
+  <td>到ER後 initial EtCO2 (mmHg)</td>
+  <td>文字輸入（限五字）</td>
+  <td class="arrow">→</td>
+  <td>到ER後 initial EtCO2 (mmHg)</td>
+  <td>同左</td>
+  <td class="code">ER_INITIAL_ETCO2</td>
+  <td><span class="tag t-keep">維持</span></td>
+  <td>宣布死亡時<b>刻意不鎖</b>（急救當下的量測值，死亡個案也有預後意義）。</td>
+</tr>
+
+<tr class="del-row">
+  <td class="n">30</td>
+  <td>到ER後 EKG</td>
+  <td>勾選　有 pulse／無 pulse</td>
+  <td class="arrow">→</td>
+  <td colspan="2">（無對應控件）</td>
+  <td class="code">—</td>
+  <td><span class="tag t-del">刪除</span></td>
+  <td></td>
+</tr>
+
+<tr>
+  <td class="n">31</td>
+  <td>sustained ROSC (&gt; 20min)</td>
+  <td><b>勾選框（單一 checkbox）</b></td>
+  <td class="arrow">→</td>
+  <td>sustained ROSC (&gt; 20min)</td>
+  <td><b>單選　是／否</b></td>
+  <td class="code">SUSTAINED_ROSC</td>
+  <td><span class="tag t-ctrl">換控件</span></td>
+  <td><b>改控件的理由：</b>checkbox 只有「有勾／沒勾」，分不出「醫師判斷為否」與「還沒填」，無法設必填。改 radio 後值域為 Y／N／null。欄位旁加小字「ROSC＝恢復自主循環」。</td>
+</tr>
+
+<tr>
+  <td class="n">32</td>
+  <td>使用 ECPR</td>
+  <td>勾選框</td>
+  <td class="arrow">→</td>
+  <td>使用 ECPR</td>
+  <td>勾選框（維持 checkbox）</td>
+  <td class="code">ECPR_USED</td>
+  <td><span class="tag t-keep">維持</span></td>
+  <td>與右欄「是否啟動PCPS」<b>意義不同，兩欄並存</b>，不可合併。</td>
+</tr>
+
+<tr>
+  <td class="n">33</td>
+  <td>No flow time（分鐘）</td>
+  <td>文字輸入</td>
+  <td class="arrow">→</td>
+  <td>No flow time（分鐘）</td>
+  <td>唯讀，自動計算</td>
+  <td class="code">NO_FLOW_MIN</td>
+  <td><span class="tag t-ctrl">換控件</span></td>
+  <td><b>此處才是現行系統唯一的 No flow time 輸入框</b>（第一頁那個是紅色說明小字，不是控件）。改版後改唯讀自動計算，並在第一頁增加同步顯示的位置（見上表 #13）。</td>
+</tr>
+
+<tr>
+  <td class="n">34</td>
+  <td>Low flow time（分鐘）</td>
+  <td>文字輸入（原註明可手動輸入）</td>
+  <td class="arrow">→</td>
+  <td>Low flow time（分鐘）</td>
+  <td>唯讀，自動計算</td>
+  <td class="code">LOW_FLOW_MIN</td>
+  <td><span class="tag t-ctrl">換控件</span></td>
+  <td>計算式改為：<b>停止心臟按摩時間 − CPCR started time</b>（原定義為 Sustained ROSC 時間 − CPR 開始時間）。不再開放手動輸入。</td>
+</tr>
+
+<tr>
+  <td class="n">35</td>
+  <td>sustained ROSC 後的 vital signs</td>
+  <td>BT／Pulse／BP／EtCO2，<b>排成兩行</b></td>
+  <td class="arrow">→</td>
+  <td>sustained ROSC 後的 vital signs</td>
+  <td>BT／Pulse／BP／EtCO2，<b>一行四格</b></td>
+  <td class="code">ROSC_BT、ROSC_PULSE<br>ROSC_BP、ROSC_ETCO2</td>
+  <td><span class="tag t-keep">維持</span></td>
+  <td>欄位不變，只調整版面為一行。</td>
+</tr>
+
+<tr>
+  <td class="n">36</td>
+  <td>能否遵從指令</td>
+  <td>勾選　是／否</td>
+  <td class="arrow">→</td>
+  <td>能否遵從指令</td>
+  <td>單選　是／否</td>
+  <td class="code">FOLLOW_COMMAND</td>
+  <td><span class="tag t-keep">維持</span></td>
+  <td></td>
+</tr>
+
+<tr class="del-row">
+  <td class="n">37</td>
+  <td>到院後是否有 IO</td>
+  <td>勾選　是／否</td>
+  <td class="arrow">→</td>
+  <td colspan="2">（無對應控件）</td>
+  <td class="code">—</td>
+  <td><span class="tag t-del">刪除</span></td>
+  <td></td>
+</tr>
+
+<tr>
+  <td class="n">38</td>
+  <td>TTM</td>
+  <td>勾選　是／否<br><span class="note">點「否」<b>彈出小視窗</b>，內含四個<b>勾選框（可複選）</b>：<br>
+      ・符合 exclusion criteria<br>
+      ・醫師評估不用放（理由請填寫至補充說明）<br>
+      ・直接上導管室<br>
+      ・已使用ECPR</span></td>
+  <td class="arrow">→</td>
+  <td>TTM</td>
+  <td>單選　是／否<br>選「否」<b>就地展開</b>次層「未執行原因」（<b>單選</b>五項）：<br>
+      ・病人可遵從指令，無須執行TTM<br>
+      ・直上心導管室，不於急診執行TTM<br>
+      ・已使用ECPR，不於急診執行TTM<br>
+      ・病人死亡，不執行TTM<br>
+      ・病人符合 Exclusion criteria，不執行TTM</td>
+  <td class="code">TTM<br>TTM_NO_REASON</td>
+  <td><span class="tag t-ctrl">換控件</span><span class="tag t-rename">改名</span></td>
+  <td><b>改法（三個動作）：</b><br>
+      (1) 彈出小視窗<b>改為就地展開</b>，在「否」下方縮排顯示，不另開視窗。<br>
+      (2) <b>複選改單選</b>（radio，只能記一個原因）。<br>
+      (3) 選項置換為左列五項：「符合 exclusion criteria」「直接上導管室」「已使用ECPR」三項改用新文字沿用；
+      原「醫師評估不用放」<b>移除</b>，改由「病人可遵從指令」「病人死亡」兩個具體選項取代。<br>
+      <b>連動：</b>宣布死亡＝是 → 本欄自動帶「病人死亡，不執行TTM」並鎖定。</td>
+</tr>
+
+<tr>
+  <td class="n">39</td>
+  <td>TTM Exclusion criteria</td>
+  <td><b>勾選框，十三項複選</b>（第二層彈出面板）：<br>
+      ・&lt; 18歲<br>
+      ・無法終致的致命性心律不整<br>
+      ・顱內出血<br>
+      ・無法控制的出血<br>
+      ・嚴重凝血功能異常（platelet &lt; 50000／INR &gt; 3.0）<br>
+      ・嚴重休克（SBP &lt; 90mmHg）且對升壓劑無反應（若 &lt;90mmHg，半小時再次評估）<br>
+      ・經急救處置後體溫仍低於 34°C<br>
+      ・非導因於心跳停止造成的缺氧性腦病變之意識障礙（如藥物中毒或心跳停止前已存在的昏迷狀態）<br>
+      ・末期病人<br>
+      ・急救前已有失智或長期意識障礙的病人（CPC ≧ 3）<br>
+      ・臨床評估為嚴重敗血症，且預期生命徵象會因低溫治療而不穩定<br>
+      ・十四天內進行重大手術<br>
+      ・家屬拒絕<br>
+      <span class="note">面板上另有紅字說明「適合低溫療法的病人」三條：OHCA/IHCA、CPCR 後 GCS &lt; 9、CPCR 後十二小時內</span></td>
+  <td class="arrow">→</td>
+  <td>TTM Exclusion criteria</td>
+  <td><b>單選，四項＋其他</b>：<br>
+      ・&lt;18 y/o<br>
+      ・末期病人<br>
+      ・家屬拒絕<br>
+      ・急救前即存在極重度認知或日常生活失能<br>
+      ・其他（＋文字，必填）</td>
+  <td class="code">TTM_EXCL_CRITERIA<br>TTM_EXCL_OTHER</td>
+  <td><span class="tag t-ctrl">換控件</span><span class="tag t-rename">改名</span></td>
+  <td><b>改法（四個動作）：</b><br>
+      (1) 第二層彈出面板<b>改為就地展開</b>（縮排在「病人符合 Exclusion criteria，不執行TTM」之下）。<br>
+      (2) <b>展開條件改變</b>：由「勾『符合 exclusion criteria』」改為「#38 選到『病人符合 Exclusion criteria，不執行TTM』」。<br>
+      (3) <b>選項清單整批置換為左列五項</b>（複選改單選）。原十三項中沿用三項（&lt;18歲、末期病人、家屬拒絕）；
+      「急救前已有失智或長期意識障礙（CPC ≧ 3）」因量表改為 mRS，<b>改寫為</b>「急救前即存在極重度認知或日常生活失能」；
+      <b>其餘九項一律移除</b>（致命性心律不整、顱內出血、無法控制的出血、凝血異常、嚴重休克、體溫 &lt;34°C、非缺氧性腦病變、嚴重敗血症、十四天內重大手術），
+      個案若屬這些情況改選「其他」並填文字說明。<br>
+      (4) 面板上「適合低溫療法的病人」三條紅字說明<b>一併移除</b>，不移植到新版。<br>
+      選「其他」時文字欄為必填（檢核擋存檔）。</td>
+</tr>
+
+<tr>
+  <td class="n">40</td>
+  <td>Cardiac arrest cause</td>
+  <td>勾選　心因性（ACS 或致命性心律不整）／非心因性內科問題／電擊傷／溺水／窒息／其他（須填至補充說明）</td>
+  <td class="arrow">→</td>
+  <td>Cardiac arrest cause</td>
+  <td>單選（改採 Utstein 分類）：<br>
+      ・Presumed cardiac etiology<br>
+      ・Respiratory / Asphyxia<br>
+      ・Drug overdose<br>
+      ・Drowning / Submersion<br>
+      ・Exsanguination / Hemorrhage<br>
+      ・Other（＋文字，必填）</td>
+  <td class="code">CA_CAUSE<br>CA_CAUSE_OTHER</td>
+  <td><span class="tag t-rename">改名</span></td>
+  <td><b>選項全面置換</b>（不是一對一，舊資料需另作對映）。原「其他須填至補充說明」改為就地展開文字欄。畫面加註：an arrest is presumed to be of cardiac etiology unless it is clearly documented otherwise。</td>
+</tr>
+
+<tr class="del-row">
+  <td class="n">41</td>
+  <td>A Line 置放</td>
+  <td>勾選　是／否</td>
+  <td class="arrow">→</td>
+  <td colspan="2">（無對應控件）</td>
+  <td class="code">—</td>
+  <td><span class="tag t-del">刪除</span></td>
+  <td rowspan="3">右欄原 A-Line 三層群組整組刪除。</td>
+</tr>
+<tr class="del-row">
+  <td class="n">42</td>
+  <td>置放是否成功</td>
+  <td>勾選　是／否</td>
+  <td class="arrow">→</td>
+  <td colspan="2">（無對應控件）</td>
+  <td class="code">—</td>
+  <td><span class="tag t-del">刪除</span></td>
+</tr>
+<tr class="del-row">
+  <td class="n">43</td>
+  <td>壓胸時最佳 DBP &gt; 35</td>
+  <td>勾選　是／否</td>
+  <td class="arrow">→</td>
+  <td colspan="2">（無對應控件）</td>
+  <td class="code">—</td>
+  <td><span class="tag t-del">刪除</span></td>
+</tr>
+
+<tr>
+  <td class="n">44</td>
+  <td>執行TEE</td>
+  <td>勾選　是／否<br><span class="note">（下接成功置放／有開單上傳／壓胸位置調整／對診斷有幫助／初步診斷五層）</span></td>
+  <td class="arrow">→</td>
+  <td>是否執行TEE</td>
+  <td>單選　是／否<br><span class="note">（單層，無次層）</span></td>
+  <td class="code">TEE_PERFORMED</td>
+  <td><span class="tag t-rename">改名</span></td>
+  <td>只保留最上層「有沒有做」，底下五個子欄位全部刪除（見 #45～#49）。</td>
+</tr>
+
+<tr class="del-row">
+  <td class="n">45</td>
+  <td>成功置放（TEE）</td>
+  <td>勾選　是／否</td>
+  <td class="arrow">→</td>
+  <td colspan="2">（無對應控件）</td>
+  <td class="code">—</td>
+  <td><span class="tag t-del">刪除</span></td>
+  <td rowspan="5">右欄原 TEE 群組的次層全部刪除。</td>
+</tr>
+<tr class="del-row">
+  <td class="n">46</td>
+  <td>有開單／上傳</td>
+  <td>勾選　是／否</td>
+  <td class="arrow">→</td>
+  <td colspan="2">（無對應控件）</td>
+  <td class="code">—</td>
+  <td><span class="tag t-del">刪除</span></td>
+</tr>
+<tr class="del-row">
+  <td class="n">47</td>
+  <td>壓胸位置調整</td>
+  <td>勾選　是／否</td>
+  <td class="arrow">→</td>
+  <td colspan="2">（無對應控件）</td>
+  <td class="code">—</td>
+  <td><span class="tag t-del">刪除</span></td>
+</tr>
+<tr class="del-row">
+  <td class="n">48</td>
+  <td>對診斷有幫助</td>
+  <td>勾選　是／否</td>
+  <td class="arrow">→</td>
+  <td colspan="2">（無對應控件）</td>
+  <td class="code">—</td>
+  <td><span class="tag t-del">刪除</span></td>
+</tr>
+<tr class="del-row">
+  <td class="n">49</td>
+  <td>TEE 初步診斷</td>
+  <td>文字輸入（選填）</td>
+  <td class="arrow">→</td>
+  <td colspan="2">（無對應控件）</td>
+  <td class="code">—</td>
+  <td><span class="tag t-del">刪除</span></td>
+</tr>
+
+<tr class="new-row">
+  <td class="n">50</td>
+  <td class="old">—</td>
+  <td class="old">—</td>
+  <td class="arrow">＋</td>
+  <td>是否啟動PCPS</td>
+  <td>單選　是／否</td>
+  <td class="code">PCPS_ACTIVATED</td>
+  <td><span class="tag t-new">新增</span></td>
+  <td>與左欄「使用ECPR」是<b>兩個不同的欄位</b>（啟動 ≠ 實際使用），請勿合併。</td>
+</tr>
+
+<tr class="new-row">
+  <td class="n">51</td>
+  <td class="old">—</td>
+  <td class="old">—</td>
+  <td class="arrow">＋</td>
+  <td>是否執行PCI</td>
+  <td>單選　是／否</td>
+  <td class="code">PCI_PERFORMED</td>
+  <td><span class="tag t-new">新增</span></td>
+  <td></td>
+</tr>
+
+<tr>
+  <td class="n">52</td>
+  <td>補充說明（限120字）</td>
+  <td>多行文字，附字數計數</td>
+  <td class="arrow">→</td>
+  <td>補充說明（限120字）</td>
+  <td>同左</td>
+  <td class="code">REMARK</td>
+  <td><span class="tag t-keep">維持</span></td>
+  <td>原提示文字中「TTM 的 exclusion criteria」已改為結構化欄位（#39），此處提示可保留但不再是主要記錄處。</td>
+</tr>
+
+<tr>
+  <td class="n">53</td>
+  <td>暫存／存檔／返回</td>
+  <td>三個按鈕</td>
+  <td class="arrow">→</td>
+  <td>暫存／存檔／返回</td>
+  <td>三個按鈕（不變）</td>
+  <td class="code">—</td>
+  <td><span class="tag t-keep">維持</span></td>
+  <td><b>新增行為：</b>按「存檔」先跑欄位檢核，有問題跳除錯視窗列出錯誤代碼與說明（見第四節）。</td>
+</tr>
+
+</tbody>
+</table>
+
+
+<!-- ============================ 第三頁 ============================ -->
+<h2>三、第三頁「外傷」（全新頁面，現行系統沒有）</h2>
+
+<div class="box">
+  這一頁在現行系統<b>完全不存在</b>，沒有對照關係，屬整批新增。<br>
+  顯示條件：第一頁「發生機轉＝外傷」才出現整頁；選「非外傷」時整頁隱藏，且所有欄位輸出一律寫 <code>null</code>。<br>
+  頁內結構：0 重大外傷啟動 → 1 MIST（到院前）→ 2 到院時生命跡象 → 3 XABCDE（到院後）→ 4 診斷 → 5 離開急診去向。<br>
+  <b>完整欄位清單請直接看 mockup 的「對照表（資料字典）」檢視，或按其中的「下載 CSV」。</b>欄位代碼一律以 <code>TR_</code> 開頭，共 60 欄。
+</div>
+
+<table>
+<thead>
+<tr><th style="width:16%">區塊</th><th style="width:26%">欄位代碼範圍</th><th>內容摘要</th></tr>
+</thead>
+<tbody>
+<tr><td>0　重大外傷啟動</td><td class="code">TR_ACTIVATION</td><td>五條啟動條件多選（vital signs 異常／頭頸胸腹四肢重創／嚴重機轉／特殊族群／到院前輸血），另有「未達啟動條件」。</td></tr>
+<tr><td>1　MIST（到院前）</td><td class="code">TR_M_* ~ TR_T_*（16 欄）</td><td>M 受傷機轉（鈍性／爆炸戰傷／穿透性）、I 受傷部位、S 主訴症狀＋到院前生命徵象與 GCS（三選一狀態：有紀錄／到院前已無生命徵象／無到院前紀錄）、T 到院前處置（含給氧方式、上止血帶時間）。<b>OHCA／IHCA 皆適用。</b></td></tr>
+<tr><td>2　到院時</td><td class="code">TR_ED_*、TR_SOL_*（14 欄）</td><td>到院時 SBP／HR／RR／SpO2（僅 IHCA）、到院時 GCS（EVM 三分項＋自動總分）、到院時生命跡象四項（僅 OHCA）。</td></tr>
+<tr><td>3　XABCDE（到院後）</td><td class="code">TR_X_* ~ TR_E_*（24 欄）</td><td>各組採「評估 → 處置」兩層：X 外出血／A 呼吸道／B 通氣（針刺減壓、指式胸廓造口，含側別）／C 循環（eFAST 三部位、MTP、急診開胸、REBOA 含 Zone）／D 瞳孔與對光反射（左右分開）、四肢活動／E 體溫與外觀。</td></tr>
+<tr><td>4　診斷</td><td class="code">TR_DX、TR_DX_OTHER、TR_DX_TEXT</td><td>結構化診斷多選 ＋ 其他說明 ＋ 自由文字補充。<b>只在外傷模式顯示，不常駐。</b></td></tr>
+<tr><td>5　去向</td><td class="code">TR_DISPOSITION、TR_DISP_OTHER</td><td>離開急診去向單選 ＋ 其他說明。</td></tr>
+</tbody>
+</table>
+
+
+<!-- ============================ 全域 ============================ -->
+<h2>四、不屬於單一控件的全域變更</h2>
+
+<table>
+<thead>
+<tr><th style="width:20%">項目</th><th style="width:32%">現行做法</th><th>改版後做法</th></tr>
+</thead>
+<tbody>
+<tr>
+  <td>次層選項的呈現方式</td>
+  <td>另開<b>彈出小視窗／浮動面板</b>（TTM 未執行原因、Exclusion criteria 兩層都是）</td>
+  <td>一律改為<b>就地展開（inline）</b>，在父選項下方縮排顯示，不另開視窗。第一頁的發生地點、到院方式、第三頁的各層處置也都採同一做法。</td>
+</tr>
+<tr>
+  <td>條件顯示</td>
+  <td>現行程式<b>已經有條件顯示機制</b>，只是判斷來源不同：<br>
+      ・「Cardiac arrest 當下發生場景」選 resuscitation 兩項 → 第一頁收合為精簡版（只留發生機轉、場景、Cardiac arrest time、Witness、CPR開始時間、病患共病、發生場景）<br>
+      ・AED/Monitor use＝是 → 才顯示 Initial rhythm 那一列<br>
+      ・Initial rhythm 勾 Shockable／Nonshockable → 展開各自的次層</td>
+  <td><b>沿用同一套機制，只換判斷條件與被控制的欄位。</b>改為依「Cardiac arrest＝OHCA／IHCA」與「發生機轉＝外傷」動態顯示／隱藏。<b>隱藏採「隱藏但保留值」，不清空畫面欄位</b>；父欄位不成立時，<b>輸出檔一律寫 null</b>（輸出時過濾，不是清空欄位）。</td>
+</tr>
+<tr>
+  <td>布林值表示</td>
+  <td>畫面與輸出混用「是／否」與 Y／N</td>
+  <td>畫面維持中文「是／否」，<b>輸出檔一律 Y／N</b>，未填為 null。</td>
+</tr>
+<tr>
+  <td>空值</td>
+  <td>（未統一）</td>
+  <td>輸出檔一律寫 <code>null</code>（不加引號，供下游判定 NULL）。</td>
+</tr>
+<tr>
+  <td>輸出格式</td>
+  <td>—</td>
+  <td>單行資料，分隔符可選 pipe 或逗號；資料內含分隔符會做跳脫。另提供三種檢視：<b>對照表（資料字典）／單行資料／文字報告</b>，並可下載直式 CSV 當規格書。</td>
+</tr>
+<tr>
+  <td>存檔前檢核</td>
+  <td>無</td>
+  <td>共 57 條檢核（阻擋 47、提示 10）。錯誤代碼格式 <code>&lt;E|W&gt;-&lt;P1|P2|P3|SYS&gt;-&lt;序號&gt;</code>：E＝阻擋不可存檔、W＝提示可略過。除錯視窗每列可點，會自動跳頁並捲到該欄位、閃黃底標示。</td>
+</tr>
+<tr>
+  <td>自動計算欄位</td>
+  <td>人工輸入</td>
+  <td>No flow time、Low flow time、GCS 總分改唯讀自動計算。</td>
+</tr>
+<tr>
+  <td>基本資料區</td>
+  <td>—</td>
+  <td>期望由急診病歷系統帶入：病歷號、姓名、性別、年齡、來診時間、急救醫師、主治醫師（<code>CHART_NO</code>～<code>ATTENDING_DOCTOR</code>）。目前 mockup 以假病人資料代替。</td>
+</tr>
+</tbody>
+</table>
+
+
+<h2>五、變更統計</h2>
+<table style="width:auto">
+<thead><tr><th>變更類型</th><th>第一頁</th><th>第二頁</th><th>第三頁</th><th>合計</th></tr></thead>
+<tbody>
+<tr><td><span class="tag t-keep">維持</span></td><td>8</td><td>9</td><td>—</td><td>17</td></tr>
+<tr><td><span class="tag t-rename">改名／改選項／改層級</span></td><td>4</td><td>2</td><td>—</td><td>6</td></tr>
+<tr><td><span class="tag t-ctrl">換控件</span></td><td>0</td><td>5</td><td>—</td><td>5</td></tr>
+<tr><td><span class="tag t-move">移位</span></td><td colspan="2" style="text-align:center">1（日常生活功能：第二頁 → 第一頁，同時換量表）</td><td>—</td><td>1</td></tr>
+<tr><td><span class="tag t-del">刪除</span></td><td>5</td><td>10</td><td>—</td><td>15</td></tr>
+<tr><td><span class="tag t-new">新增</span></td><td>6</td><td>2</td><td>60</td><td>68</td></tr>
+</tbody>
+</table>
+<div class="note">※ 第三頁 60 欄為整批新增，未列入前四類統計。改版後輸出欄位總數 114 欄（含基本資料 7 欄與輸出時間 1 欄）。</div>
+
+<script>
+/* 把畫面上的兩張主表轉成 CSV，方便資訊室直接開 Excel 對照 */
+function dl(){
+  const rows = [['頁面','#','現行控件名稱','現行型別／選項','改版後控件名稱','改版後型別／選項','欄位代碼','變更類型','備註']];
+  [['第一頁','t1'],['第二頁','t2']].forEach(([pg,id])=>{
+    document.querySelectorAll('#'+id+' tbody tr').forEach(tr=>{
+      const td = [...tr.children];
+      const txt = el => el ? el.innerText.replace(/\s*\n\s*/g,' ').trim() : '';
+      // 「刪除」列的第 5、6 欄是合併儲存格，需補齊
+      let cells;
+      if(td.length === 8){ // colspan=2 的列
+        cells = [txt(td[1]), txt(td[2]), txt(td[4]), '', txt(td[5]), txt(td[6]), txt(td[7])];
+      } else {
+        cells = [txt(td[1]), txt(td[2]), txt(td[4]), txt(td[5]), txt(td[6]), txt(td[7]), txt(td[8])];
+      }
+      rows.push([pg, txt(td[0]), ...cells]);
+    });
+  });
+  const csv = rows.map(r => r.map(c => /[",\n]/.test(c) ? '"'+c.replace(/"/g,'""')+'"' : c).join(',')).join('\n');
+  const blob = new Blob(['\ufeff'+csv], {type:'text/csv;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'cpcr_ui_mapping_v5_8.csv';
+  a.click();
+}
+</script>
+
+</body>
+</html>
