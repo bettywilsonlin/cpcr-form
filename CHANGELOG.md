@@ -5,6 +5,18 @@
 
 ---
 
+## v5.8
+
+- 新增 `AED/Monitor use`（是／否，僅 OHCA，輸出 `AED_MONITOR_USE`），位置在
+  `Prehospital shockable rhythm` 之前。理由：到院前若未使用 AED／monitor，
+  就不會產生「可不可電擊」這件事——舊設計缺本欄，這些個案被迫在 shockable 欄填「否」，
+  統計時與真正判讀為 Nonshockable 者混在一起，低估 shockable 比例。
+- 連動：`AED/Monitor use＝是` → 才顯示 `Prehospital shockable rhythm`；
+  選「否」或未選 → 該列隱藏（保留值），輸出 `PREHOSP_SHOCKABLE` 寫 `null`。
+- 新增 `E-P1-17`（AED/Monitor use 未填）；`E-P1-12` 改為只在 `AED/Monitor use＝是`
+  時才要求填 `Prehospital shockable rhythm`。
+- 檢核總數 57 → 58 條（阻擋 48、提示 10）。欄位總數 113 → 114。
+
 ## v5.7
 
 - `sustained ROSC` 欄位加註小字「(ROSC＝恢復自主循環)」。
