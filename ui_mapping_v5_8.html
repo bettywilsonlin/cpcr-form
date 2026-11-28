@@ -41,6 +41,10 @@
   .t-keep{background:var(--keep)} .t-rename{background:var(--rename)}
   .t-ctrl{background:var(--ctrl)} .t-move{background:var(--move)}
   .t-del{background:var(--del)} .t-new{background:var(--new)}
+  /* 2026-11 加註：資訊室回覆與醫師決定。跟原本的備註用虛線隔開，才分得出哪些是後來補的 */
+  .it{margin-top:7px;padding-top:6px;border-top:1px dashed #9a9a9a;line-height:1.7}
+  .t-it{background:#455a64} .t-dr{background:#4e342e}
+  .t-done{background:#2e7d32} .t-wait{background:#b26a00} .t-diff{background:#c62828}
   .legend span{margin-right:14px;display:inline-block;margin-bottom:4px}
   .old{color:var(--sub)}
   .note{color:var(--sub);font-size:11.8px}
@@ -53,7 +57,7 @@
 
 <h1>CPCR 表單 UI 控件語意對照表</h1>
 <div class="meta">
-  現行系統畫面（第一頁／第二頁） → UI Mockup v5.8　│　製表日期 2026-07-31<br>
+  現行系統畫面（第一頁／第二頁） → UI Mockup v5.8　│　製表日期 2026-07-31　│　<b>2026-11-29 加註資訊室回覆</b><br>
   對照依據：現行表單截圖　vs　<code>cpcr_form_mockup_v5_8.html</code>
 </div>
 
@@ -69,6 +73,19 @@
   <b>基準說明</b><br>
   本表以 <b>cpcr_form_mockup_v5_8.html 為定案規格</b>，右半（改版後）即施工目標。
   現行程式的選項、層級、控件型別若與 mockup 不同，<b>一律以 mockup 為準改過去</b>，不需保留舊行為。
+</div>
+
+<div class="box">
+  <b>2026-11 加註：資訊室回覆與醫師決定</b><br>
+  資訊室把 mockup v5.8 和現行系統逐項比對後，提出幾題需要醫師決定的事項。來回的結果直接寫在相關列的「備註」欄下半（虛線以下）：<br>
+  <span class="tag t-it">資訊室</span> 資訊室說明的現況或限制
+  <span class="tag t-dr">醫師</span> 醫師的回覆
+  <span class="tag t-done">定案</span> 雙方已確認
+  <span class="tag t-wait">待確認</span> 還在來回
+  <span class="tag t-diff">與本表不同</span> 定案結果跟這張表（mockup v5.8）原本寫的不一樣<br>
+  ・<b>前提</b>：醫師簽章與 OHCA 通報是由「心肺復甦紀錄電子病歷」產生，這次改版不動電子病歷那一端。所以紀錄單上跟通報有關的題目，答案要能對應到通報既有的分類；醫師在畫面上勾的原始選項，紀錄單會另外完整保存。<br>
+  ・<b>標了「與本表不同」的列，以加註的定案為準</b>，不適用上面「一律以 mockup 為準」那句。mockup 本身還是 v5.8，還沒有照這些定案修改。<br>
+  ・總表與「現行有、但這張表沒列到的項目」見<a href="#s6">第六節</a>。
 </div>
 
 <div class="box legend">
@@ -140,7 +157,10 @@
   <td>單選　二選項：<br>・OHCA<br>・IHCA</td>
   <td class="code">CA_TYPE</td>
   <td><span class="tag t-rename">改名</span></td>
-  <td><b>本欄是整頁條件顯示的總開關。</b>原「急診掛號前」≒ OHCA；原兩個 resuscitation 選項合併為 IHCA（兩者畫面本來就完全相同，區分無實益）。</td>
+  <td><b>本欄是整頁條件顯示的總開關。</b>原「急診掛號前」≒ OHCA；原兩個 resuscitation 選項合併為 IHCA（兩者畫面本來就完全相同，區分無實益）。
+      <div class="it"><span class="tag t-it">資訊室</span> 電子病歷的查詢清單靠現行第一個選項（急診掛號前）找出 OHCA 個案，所以 OHCA 會固定對應到那一項。IHCA 要不要保留「已在／未在 resuscitation 中」的細分？<br>
+      <span class="tag t-dr">醫師</span> 不細分，也不歸到「已在／未在 resuscitation 中」任何一個。OHCA 與 IHCA 真正的區分是到院前有沒有急救。<br>
+      <span class="tag t-done">定案</span> IHCA 不細分、不歸類，資訊室確認系統做得到。</div></td>
 </tr>
 
 <tr class="new-row">
@@ -152,7 +172,10 @@
   <td>單選　消防局119／民間救護車／自行就醫／轉院</td>
   <td class="code">ARRIVAL_MODE</td>
   <td><span class="tag t-new">新增</span></td>
-  <td>僅 OHCA，且須與 OHCA 選項<b>同一行</b>顯示。</td>
+  <td>僅 OHCA，且須與 OHCA 選項<b>同一行</b>顯示。
+      <div class="it"><span class="tag t-it">資訊室</span> 通報的到院方式只有「119／自行就醫／轉院」三類，這次不動通報端，民間救護車要歸到哪一類？<br>
+      <span class="tag t-dr">醫師</span> 民間救護車不歸在任何一類。<br>
+      <span class="tag t-done">定案</span> 通報的「到院方式」那一格留空；紀錄單保存「民間救護車」原值，日後統計查得到。</div></td>
 </tr>
 
 <tr class="new-row">
@@ -315,7 +338,10 @@
   <td><b>改法：</b>保留 AED/Monitor use 的閘門關係（#15 不動），只把被控制的這一列換掉——
       <b>次層全部移除</b>（VT／Vf／PEA／asystole／沒AED紀錄），第一層改為是／否單選（Shockable＝是、Nonshockable＝否）。<br>
       僅 OHCA。欄位下方說明小字：<b>自行就醫者填到院第一筆</b>。<br>
-      AED/Monitor use＝否時本欄隱藏，輸出 null。</td>
+      AED/Monitor use＝否時本欄隱藏，輸出 null。
+      <div class="it"><span class="tag t-it">資訊室</span> 次層刪除會照做。現行「沒AED紀錄」指有用 AED 但沒留下紀錄的個案，改版後這種個案怎麼填？<br>
+      <span class="tag t-dr">醫師</span> 不需要填寫了。OHCA 只需要知道有沒有 prehospital shockable rhythm，有沒有 AED 紀錄沒關係。<br>
+      <span class="tag t-done">定案</span> 不另設「沒AED紀錄」的填法。</div></td>
 </tr>
 
 <tr class="new-row">
@@ -327,7 +353,10 @@
   <td>單選　PEA／Asystole／Pulseless VT／VF／未紀錄</td>
   <td class="code">IHCA_INITIAL_RHYTHM</td>
   <td><span class="tag t-new">新增</span></td>
-  <td>僅 IHCA。與 #17 是<b>兩個不同欄位</b>，不可合併（院內看得到完整節律，院外只判斷可不可電）。</td>
+  <td>僅 IHCA。與 #17 是<b>兩個不同欄位</b>，不可合併（院內看得到完整節律，院外只判斷可不可電）。
+      <div class="it"><span class="tag t-it">資訊室</span> 建議 OHCA 也填 Initial Rhythm（跟 IHCA 用同一組選項）；心律選項要不要加回 bradycardia／tachycardia？<br>
+      <span class="tag t-dr">醫師</span> Initial Rhythm 只給 IHCA 記錄。OHCA 的重點是現場有沒有可電擊心律，到院前很難判讀完整節律。選項不需要 bradycardia／tachycardia。<br>
+      <span class="tag t-done">定案</span> 本列維持原樣：僅 IHCA、五個選項。OHCA 到院時心律的討論見 #30。</div></td>
 </tr>
 
 <tr>
@@ -403,6 +432,9 @@
   <td class="code">MRS_BASELINE</td>
   <td><span class="tag t-move">移位</span><span class="tag t-rename">改名</span></td>
   <td><b>★ 換量表，不是只換位置：分級標準由 CPC 改為 mRS。</b>CPC 五級、mRS 0–6 共七級，無法一對一對映，欄位代碼因此另立為 MRS_BASELINE。<br><b>連帶修改：</b>TTM 排除條款中原「急救前已有失智或長期意識障礙(CPC ≧ 3)」一併改寫為敘述性文字（見 #39）。<br>另<b>由第二頁移到第一頁</b>右上「病患共病」區塊下方。語意明確化為<b>本次發病前</b>的基礎功能狀態。
+      <div class="it"><span class="tag t-it">資訊室</span> mRS 會另外保存，過去記錄的 CPC 不會被覆蓋。改版後 CPC 還要不要填？<br>
+      <span class="tag t-dr">醫師</span> mRS 和 CPC 都要填。<br>
+      <span class="tag t-diff">與本表不同</span> 不是「CPC 換成 mRS」，是<b>兩個量表並存</b>：新增 mRS（MRS_BASELINE），CPC 繼續填寫。mockup v5.8 沒有 CPC 欄位，位置與欄位代碼還沒定。</div></td>
 </tr>
 
 </tbody>
@@ -448,7 +480,8 @@
   <td colspan="2">（量表改為 mRS 並移到第一頁，見上表 #24）</td>
   <td class="code">MRS_BASELINE</td>
   <td><span class="tag t-move">移位</span></td>
-  <td>第二頁此列整列移除。<b>注意是換量表（CPC → mRS），不是單純搬家。</b></td>
+  <td>第二頁此列整列移除。<b>注意是換量表（CPC → mRS），不是單純搬家。</b>
+      <div class="it"><span class="tag t-diff">與本表不同</span> 定案為 mRS 與 CPC 都要填（見 #24）。CPC 留在第二頁原位還是跟 mRS 一起放第一頁，還沒定。</div></td>
 </tr>
 
 <tr>
@@ -495,7 +528,11 @@
   <td colspan="2">（無對應控件）</td>
   <td class="code">—</td>
   <td><span class="tag t-del">刪除</span></td>
-  <td></td>
+  <td>
+      <div class="it"><span class="tag t-it">資訊室</span> 這一題是 OHCA 通報「到院時首次心律」和「到院時是否有脈搏」唯一的資料來源，問的是<b>到院時</b>，不是到院前。刪掉之後這兩格都會是空白。因為有到院時已有脈搏的個案，系統不會自動帶「無脈搏」。<br>
+      <span class="tag t-dr">醫師</span> 這張表單只有開立 CPR 處置時才需要填，到院前就有脈搏的個案不在填寫範圍內。Initial rhythm 的意義在 OHCA「現場」的心律，急診室的第一筆心律不是主要要記錄的重點。<br>
+      <span class="tag t-it">資訊室</span> 現有紀錄裡有一部分 OHCA 個案填的是「到院時有脈搏」，想確認這些是到院前恢復心跳、到院後又停止，還是填錯，或其實不需要填表。<br>
+      <span class="tag t-wait">待確認</span> 這類個案的性質還沒確認。目前規劃：照 mockup 刪除本題，通報這兩格不自動帶值、留空。</div></td>
 </tr>
 
 <tr>
@@ -604,7 +641,10 @@
       (2) <b>複選改單選</b>（radio，只能記一個原因）。<br>
       (3) 選項置換為左列五項：「符合 exclusion criteria」「直接上導管室」「已使用ECPR」三項改用新文字沿用；
       原「醫師評估不用放」<b>移除</b>，改由「病人可遵從指令」「病人死亡」兩個具體選項取代。<br>
-      <b>連動：</b>宣布死亡＝是 → 本欄自動帶「病人死亡，不執行TTM」並鎖定。</td>
+      <b>連動：</b>宣布死亡＝是 → 本欄自動帶「病人死亡，不執行TTM」並鎖定。
+      <div class="it"><span class="tag t-it">資訊室</span> 通報的未執行原因只有 4 類（符合 exclusion criteria／醫師評估不用／直接上導管室／已使用 ECPR），「病人可遵從指令」「病人死亡」沒有直接對應的分類。<br>
+      <span class="tag t-dr">醫師</span> 五個選項通報時都歸「符合 exclusion criteria」。<br>
+      <span class="tag t-done">定案</span> 通報一律帶「符合 exclusion criteria」；醫師勾的原始選項（TTM_NO_REASON）紀錄單照樣保存。</div></td>
 </tr>
 
 <tr>
@@ -661,7 +701,11 @@
       ・Other（＋文字，必填）</td>
   <td class="code">CA_CAUSE<br>CA_CAUSE_OTHER</td>
   <td><span class="tag t-rename">改名</span></td>
-  <td><b>選項全面置換</b>（不是一對一，舊資料需另作對映）。原「其他須填至補充說明」改為就地展開文字欄。畫面加註：an arrest is presumed to be of cardiac etiology unless it is clearly documented otherwise。</td>
+  <td><b>選項全面置換</b>（不是一對一，舊資料需另作對映）。原「其他須填至補充說明」改為就地展開文字欄。畫面加註：an arrest is presumed to be of cardiac etiology unless it is clearly documented otherwise。
+      <div class="it"><span class="tag t-it">資訊室</span> 通報只有 6 個分類，格式固定，放不進 Utstein 分類。建議對應：Presumed cardiac → 疑似心臟原因；Respiratory/Asphyxia → 呼吸原因；Drug overdose → 其他非心臟原因；Drowning/Submersion → 溺水；Exsanguination/Hemorrhage → 發生機轉為外傷時歸「創傷」，非外傷歸「其他非心臟原因」；Other → 其他。<br>
+      <span class="tag t-dr">醫師</span> 對應都同意。通報的「其他原因」欄維持帶補充說明。另外希望輸出、統計報表、查閱都看得到 Utstein 分類。<br>
+      <span class="tag t-done">定案</span> 通報照上面的對應；Utstein 原值（CA_CAUSE）完整保存在紀錄單，查閱和報表可以顯示。<br>
+      <span class="tag t-wait">待確認</span> 「統計報表」是現有哪一張或要新做、「查閱」指紀錄單的查閱還是電子病歷，還沒確認。電子病歷的格式固定，放不進 Utstein 分類。</div></td>
 </tr>
 
 <tr class="del-row">
@@ -672,7 +716,10 @@
   <td colspan="2">（無對應控件）</td>
   <td class="code">—</td>
   <td><span class="tag t-del">刪除</span></td>
-  <td rowspan="3">右欄原 A-Line 三層群組整組刪除。</td>
+  <td rowspan="3">右欄原 A-Line 三層群組整組刪除。
+      <div class="it"><span class="tag t-it">資訊室</span> mockup 沒有提到這三項，請醫師逐項選保留、移除或只看舊資料。現行「壓胸時 DBP」的選項是 是／否／不適用，DBP 數值欄已停用。<br>
+      <span class="tag t-dr">醫師</span> 只保留壓胸時 DBP。<br>
+      <span class="tag t-diff">與本表不同</span> <b>#43 壓胸時 DBP 保留</b>，不刪除；#41、#42（A-Line 置放、置放成功）不保留。mockup v5.8 沒有 DBP 欄位，位置與欄位代碼還沒定。</div></td>
 </tr>
 <tr class="del-row">
   <td class="n">42</td>
@@ -713,7 +760,9 @@
   <td colspan="2">（無對應控件）</td>
   <td class="code">—</td>
   <td><span class="tag t-del">刪除</span></td>
-  <td rowspan="5">右欄原 TEE 群組的次層全部刪除。</td>
+  <td rowspan="5">右欄原 TEE 群組的次層全部刪除。
+      <div class="it"><span class="tag t-dr">醫師</span> 不在保留清單內。<br>
+      <span class="tag t-done">定案</span> 五個細項不保留，只留「是否執行TEE」。</div></td>
 </tr>
 <tr class="del-row">
   <td class="n">46</td>
@@ -896,7 +945,57 @@
 <tr><td><span class="tag t-new">新增</span></td><td>6</td><td>2</td><td>60</td><td>68</td></tr>
 </tbody>
 </table>
-<div class="note">※ 第三頁 60 欄為整批新增，未列入前四類統計。改版後輸出欄位總數 114 欄（含基本資料 7 欄與輸出時間 1 欄）。</div>
+<div class="note">※ 第三頁 60 欄為整批新增，未列入前四類統計。改版後輸出欄位總數 114 欄（含基本資料 7 欄與輸出時間 1 欄）。<br>※ 以上是 mockup v5.8 的數字，<b>還沒有算進 2026-11 的定案</b>（CPC 續填、壓胸時 DBP／是否死亡／CPCR 時間／死亡日期時間保留）。等 mockup 改版後再重算。</div>
+
+
+<!-- ============================ 資訊室回覆總表 ============================ -->
+<h2 id="s6">六、資訊室回覆後的定案與待確認（2026-11-29）</h2>
+
+<h3>（一）各題現況</h3>
+<table>
+<thead>
+<tr><th style="width:4%">題</th><th style="width:20%">主題</th><th style="width:9%">對應列</th><th style="width:9%">狀態</th><th>結果</th></tr>
+</thead>
+<tbody>
+<tr><td class="n">1</td><td>日常生活功能：mRS 與 CPC</td><td>#24、#26</td><td><span class="tag t-done">定案</span> <span class="tag t-diff">與本表不同</span></td><td>兩個都要填。</td></tr>
+<tr><td class="n">2</td><td>IHCA 要不要細分</td><td>#3</td><td><span class="tag t-done">定案</span></td><td>不細分，也不歸到「已在／未在 resuscitation 中」任何一個。</td></tr>
+<tr><td class="n">3</td><td>到院方式：民間救護車</td><td>#4</td><td><span class="tag t-done">定案</span></td><td>不歸類，通報那一格留空，紀錄單保存原值。</td></tr>
+<tr><td class="n">4</td><td>OHCA 到院時首次心律與有無脈搏</td><td>#18、#30</td><td><span class="tag t-wait">待確認</span></td><td>Initial Rhythm 只給 IHCA、不加 bradycardia／tachycardia（定案）。到院時有脈搏的 OHCA 個案屬於哪種情形，還在確認；目前規劃通報兩格留空。</td></tr>
+<tr><td class="n">5</td><td>心跳停止原因與通報分類的對應</td><td>#40</td><td><span class="tag t-done">定案</span> <span class="tag t-wait">待確認</span></td><td>對應表定案，其他原因欄維持帶補充說明。Utstein 分類要顯示在哪張報表、哪個查閱畫面，還沒確認。</td></tr>
+<tr><td class="n">6</td><td>TTM 未執行原因與通報分類的對應</td><td>#38</td><td><span class="tag t-done">定案</span></td><td>通報一律歸「符合 exclusion criteria」，原始選項保存。</td></tr>
+<tr><td class="n">7</td><td>用了 AED 但沒有留下紀錄的個案</td><td>#17</td><td><span class="tag t-done">定案</span></td><td>不需要另外填寫。</td></tr>
+<tr><td class="n">8</td><td>現行有、mockup 沒有的項目</td><td>#41–#49、下表</td><td><span class="tag t-done">定案</span> <span class="tag t-diff">與本表不同</span></td><td>只保留：壓胸時 DBP、是否死亡、死亡日期時間、CPCR 時間。</td></tr>
+<tr><td class="n">—</td><td>第三頁檢核提示的簡體字</td><td>E-P3-07～E-P3-11</td><td><span class="tag t-done">定案</span></td><td>全部改成正體字，資訊室實作時處理。mockup v5.8 本身還沒改。</td></tr>
+</tbody>
+</table>
+
+<h3>（二）現行系統有、但這張表原本沒列到的項目</h3>
+<div class="box">
+  這張表當初是對著現行畫面的截圖做的，下面五項沒有列進第一、二節。資訊室比對時把它們找出來，這裡補上。
+</div>
+<table>
+<thead>
+<tr><th style="width:18%">現行項目</th><th style="width:30%">現行選項</th><th style="width:12%">醫師決定</th><th>備註</th></tr>
+</thead>
+<tbody>
+<tr><td>是否介入</td><td>Major transfusion protocol／Chest tube/Thoracotomy／Pericardiocentesis／FAST positive／以上皆無</td><td>不保留</td><td>mockup 第三頁（外傷）已經有 MTP、Thoracotomy、eFAST。</td></tr>
+<tr><td>插管類別</td><td>Endotracheal tube intubation／surgical airway／LMA／以上皆無</td><td>不保留</td><td></td></tr>
+<tr><td>是否死亡</td><td>是／否(死亡)</td><td><b>保留</b></td><td>資訊室註記：跟 #28「是否宣布死亡」意思相近。</td></tr>
+<tr><td>CPCR 時間</td><td>時間</td><td><b>保留</b></td><td></td></tr>
+<tr><td>死亡日期、時間</td><td>日期＋時間</td><td><b>保留</b></td><td>資訊室註記：死亡診斷書還沒開立時，通報靠這一項帶出死亡時間。</td></tr>
+</tbody>
+</table>
+<div class="note">※ 「不保留」的項目要直接移除，還是不再填寫但查閱舊紀錄時仍顯示，醫師沒有指定。</div>
+
+<h3>（三）資訊室會自行處理的部分</h3>
+<table>
+<tbody>
+<tr><td>外傷頁欄位較多，會另外開一個畫面，操作上仍然是同一張紀錄單的第三頁。</td></tr>
+<tr><td>mockup 裡「未填」和「否」要分開記錄的地方（例如 sustained ROSC、ECPR、到院時生命跡象），系統會照 mockup 區分。</td></tr>
+<tr><td>ROSC 後的 BT／Pulse／BP／EtCO2、TTM exclusion criteria、發生地點等，改成照 mockup 分項記錄；過去的紀錄照原樣保留。</td></tr>
+<tr><td>AED/Monitor use 現行畫面已經有這一題，改版時照 mockup 調整連動。</td></tr>
+</tbody>
+</table>
 
 <script>
 /* 把畫面上的兩張主表轉成 CSV，方便資訊室直接開 Excel 對照 */
