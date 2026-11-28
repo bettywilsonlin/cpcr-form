@@ -3,16 +3,52 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>心肺復甦紀錄 CPCR Form — UI Mockup v5.8</title>
+<title>心肺復甦紀錄 CPCR Form — UI Mockup v5.9</title>
 <!--
 ================================================================================
-  CPCR 表單 UI Mockup  (v5.8)  2026-07-31
+  CPCR 表單 UI Mockup  (v5.9)  2026-11-29
 
   用途：與資訊室溝通「表單應該長什麼樣子」，非正式系統。
   技術：單一 HTML 檔，無外部相依，離線可開。
 
   ★★ v5 主要變更：新增第三頁「外傷」模組 ★★
 ================================================================================
+
+【0】v5.9 變更（依資訊室比對現行系統後的來回，醫師定案）
+
+  ▍CPC 加回來，與 mRS 並存（不是換量表）
+    位置：第一頁「日常生活功能」區塊，mRS 正下方。下拉 CPC1–CPC5＋不詳。
+    五級文字沿用現行系統，資訊室才能直接接續過去的 CPC 紀錄。
+    輸出欄位 CPC_BASELINE（排在 MRS_BASELINE 之後）。必填，新增 E-P1-18。
+    v5.1 起的說法「CPC 改為 mRS」到此作廢：兩個量表都要填。
+
+  ▍新增 死亡日期、時間
+    位置：第二頁「是否宣布死亡」選「是」才就地展開；選「否」或未選時隱藏。
+    輸出欄位 DEATH_TIME；宣布死亡 ≠ 是 時輸出 null。
+    必填（僅在宣布死亡＝是時），新增 E-P2-15。
+    理由：死亡診斷書還沒開立時，通報靠這一項帶出死亡時間（資訊室說明）。
+    由「是」改回「否」時清空，與 TTM 的處理方式一致。
+
+  ▍加回 壓胸時最佳 DBP > 35（是／否／不適用）
+    位置：第二頁右欄，接在「是否執行TEE」之後。
+    v5 起 A-Line 三層群組整組刪除；這次只把 DBP 這一題加回來，
+    A-Line 置放、置放是否成功仍然不保留，所以本題不再受 A-Line 控制。
+    輸出欄位 CPR_DBP_GT35，值域 Y／N／NA／null。
+    不檢核（選填）：沒填不擋存檔也不提示，輸出 null。
+    宣布死亡時不鎖定（壓胸當下的量測，與最後生死無關，同 initial EtCO2 的理由）。
+
+  ▍不新增欄位的兩項（醫師確認與現有欄位是同一件事）
+    ・現行「是否死亡」＝本表「CPCR停止以後，病患是否宣布死亡」（DEATH_DECLARED）
+    ・現行「CPCR 時間」＝本表既有的 CPCR 時間欄位（CPCR started time／停止心臟按摩時間）
+
+  ▍第三頁檢核提示的簡體字改為正體（E-P3-07～E-P3-11、E-P3-16，共 7 處）
+    院內系統的字集顯示不出那個簡體字。
+
+  ▍這一版刻意沒有動的（還在跟資訊室確認）
+    ・OHCA「到院時首次心律／到院時有無脈搏」：到ER後EKG 維持刪除
+    ・Utstein 分類要顯示在哪張統計報表與哪個查閱畫面
+
+  → 檢核總數 58 → 60 條（阻擋 50、提示 10）。欄位總數 114 → 117。
 
 【0】v5.8 變更
 
@@ -472,7 +508,7 @@ input.n3 { width:48px; }
 
       <!-- ★ v5.1：日常生活功能 (mRS) 由第二頁移到此處，接在病患共病下方 -->
       <fieldset style="margin-top:10px">
-        <legend>日常生活功能 (mRS)</legend>
+        <legend>日常生活功能 (mRS ＋ CPC)</legend>
         <div class="note" style="font-size:11px;margin-bottom:4px">指本次發病前的基礎功能狀態</div>
         <select id="s_mrs" style="width:100%" onchange="showMrs()">
           <option value="">（請選擇 mRS 0–6）</option>
@@ -486,6 +522,20 @@ input.n3 { width:48px; }
           <option value="U">不詳 / 無法評估</option>
         </select>
         <div id="mrsDesc">請選擇分數，此處會顯示該級別的完整定義。</div>
+
+        <!-- ★ v5.9：CPC 加回來，與 mRS 並存（兩個都要填）。
+             五級文字沿用現行系統，不改寫，資訊室才能直接接續過去的 CPC 紀錄。
+             跟 mRS 一樣指「本次發病前」的狀態，所以放在同一個區塊。 -->
+        <div class="note" style="font-size:11px;margin:8px 0 4px">CPC（Cerebral Performance Category，同樣指本次發病前）</div>
+        <select id="s_cpc" style="width:100%">
+          <option value="">（請選擇 CPC 1–5）</option>
+          <option value="1">CPC1：conscious with normal function</option>
+          <option value="2">CPC2：conscious with moderate disability</option>
+          <option value="3">CPC3：conscious with severe disability</option>
+          <option value="4">CPC4：comatose or vegetative state</option>
+          <option value="5">CPC5：brain death</option>
+          <option value="U">不詳 / 無法評估</option>
+        </select>
       </fieldset>
     </div>
 
@@ -718,6 +768,14 @@ input.n3 { width:48px; }
               <span class="note">(死亡 or ROSC &lt; 20mins)</span></label>
             <label class="ck" style="display:block"><input type="radio" name="death" value="否" onchange="applyDeath()"> 否
               <span class="note">(ROSC &gt; 20 mins or 使用ECPR)</span></label>
+            <!-- ★ v5.9：死亡日期、時間。只在宣布死亡＝是 時展開並必填（E-P2-15）。
+                 死亡診斷書還沒開立時，通報靠這一項帶出死亡時間，所以不能省。 -->
+            <div class="grp-death-time hidden" style="margin-top:6px">
+              └ 死亡日期、時間：
+              <input type="date" id="s_death_date">
+              <input type="text" class="t4" id="s_death_time" maxlength="4" placeholder="0000">
+              <span class="hint">宣布死亡時必填</span>
+            </div>
           </div>
         </div>
 
@@ -818,7 +876,8 @@ input.n3 { width:48px; }
       <div class="col-right">
         <!-- ★改版：原 A-Line 群組（置放/成功/DBP>35）與 TEE 群組
              （執行/成功置放/開單上傳/位置調整/對診斷有幫助/初步診斷）全部刪除，
-             改為以下三個單層是否欄位 -->
+             改為以下三個單層是否欄位。
+             ★ v5.9：其中「壓胸時最佳 DBP > 35」加回來了，見 TEE 下方。 -->
         <div class="row"><div class="lbl">是否啟動PCPS：</div><div class="fld">
           <label class="ck"><input type="radio" name="pcps" value="是"> 是</label>
           <label class="ck"><input type="radio" name="pcps" value="否"> 否</label></div></div>
@@ -830,6 +889,15 @@ input.n3 { width:48px; }
         <div class="row"><div class="lbl">是否執行TEE：</div><div class="fld">
           <label class="ck"><input type="radio" name="tee" value="是"> 是</label>
           <label class="ck"><input type="radio" name="tee" value="否"> 否</label></div></div>
+
+        <!-- ★ v5.9：加回「壓胸時最佳 DBP > 35」。A-Line 置放、置放是否成功仍然不保留，
+             所以這一題獨立存在；沒有 A-line 可量的個案選「不適用」。
+             選填、不檢核；宣布死亡時也不鎖（壓胸當下的量測，與最後生死無關）。 -->
+        <!-- 標籤拆成主標＋小字：整句放同一行會把右欄撐到折行，「不適用」會掉到下一行 -->
+        <div class="row"><div class="lbl">壓胸時DBP&gt;35：<small>(壓胸期間最佳值)</small></div><div class="fld" style="white-space:nowrap">
+          <label class="ck"><input type="radio" name="dbp35" value="是"> 是</label>
+          <label class="ck"><input type="radio" name="dbp35" value="否"> 否</label>
+          <label class="ck"><input type="radio" name="dbp35" value="不適用"> 不適用</label></div></div>
 
         <fieldset style="margin-top:8px">
           <legend>補充說明 (限120字)　<span id="cntRemark" style="color:#000">0</span></legend>
@@ -1438,6 +1506,11 @@ function applyDeath(){
             .forEach(r=>r.checked = false);
     const o = document.getElementById('f_ttm_excl_other'); if(o) o.value = '';
   }
+  /* ★ v5.9：死亡日期時間只在宣布死亡＝是 時顯示。
+     跟 TTM 一樣只在「是 → 否」的轉換清空：留著舊的死亡時間卻改成沒死，
+     資料會自相矛盾；但也不能無條件清空，否則還沒選是／否就先填的值會無聲消失。 */
+  document.querySelectorAll('.grp-death-time').forEach(e=>e.classList.toggle('hidden', !dead));
+  if(!dead && _deadPrev){ s_death_date.value = ''; s_death_time.value = ''; }
   _deadPrev = dead;
   document.querySelectorAll('input[name=ttm],input[name=ttm_no]').forEach(r=>grey(r, dead));
   applyTTM();
@@ -1563,6 +1636,11 @@ function validate(){
     add('E-P1-09', '日常生活功能 (mRS)',
         '請選擇 mRS 0–6。若無家屬可詢問或病史不足，請選「不詳 / 無法評估」，不要留空。',
         '#s_mrs');
+  /* ★ v5.9：CPC 與 mRS 並存，兩個都必填 */
+  if(!V('s_cpc'))
+    add('E-P1-18', '日常生活功能 (CPC)',
+        '請選擇 CPC 1–5。mRS 與 CPC 兩個都要填；病史不足請選「不詳 / 無法評估」，不要留空。',
+        '#s_cpc');
 
   if(isOHCA){
     if(!R('arrive'))
@@ -1650,6 +1728,10 @@ function validate(){
         '未宣布死亡的個案必填。', 'input[name=rosc]');
   if(notDead && !R('obey'))
     add('E-P2-14', '能否遵從指令', '未宣布死亡的個案必填。', 'input[name=obey]');
+  /* ★ v5.9：宣布死亡 → 死亡日期時間必填（通報靠這一項帶出死亡時間） */
+  if(isDead && (!okDate('s_death_date') || !okTime('s_death_time')))
+    add('E-P2-15', '死亡日期、時間',
+        '病人已宣布死亡，死亡日期與 4 碼時間都必填。', '#s_death_date');
 
   /* ---------- 第一/二頁：時間邏輯（提示級） ---------- */
   if(V('s_noflow') !== '' && Number(V('s_noflow')) < 0)
@@ -1705,15 +1787,15 @@ function validate(){
           'E／V／M 必須三項都填。',
           '#tr_ed_gcs_e');
     if(!R('tr_x'))
-      add('E-P3-07', 'X 外出血', '請判断有無明顯外出血。', 'input[name=tr_x]');
+      add('E-P3-07', 'X 外出血', '請判斷有無明顯外出血。', 'input[name=tr_x]');
     if(!R('tr_a'))
-      add('E-P3-08', 'A 呼吸道', '請判断呼吸道是否順暢。', 'input[name=tr_a]');
+      add('E-P3-08', 'A 呼吸道', '請判斷呼吸道是否順暢。', 'input[name=tr_a]');
     if(!R('tr_b'))
-      add('E-P3-09', 'B 通氣', '請判断通氣是否順暢。', 'input[name=tr_b]');
+      add('E-P3-09', 'B 通氣', '請判斷通氣是否順暢。', 'input[name=tr_b]');
     if(!R('tr_c'))
-      add('E-P3-10', 'C 循環', '請判断循環是否足夠。', 'input[name=tr_c]');
+      add('E-P3-10', 'C 循環', '請判斷循環是否足夠。', 'input[name=tr_c]');
     if(![...document.querySelectorAll('.tr_dx')].some(c=>c.checked) && !tr_dx_other.checked)
-      add('E-P3-11', '急診暫定診断', '請至少勾選一項，或勾「其他」並填寫說明。', '.tr_dx');
+      add('E-P3-11', '急診暫定診斷', '請至少勾選一項，或勾「其他」並填寫說明。', '.tr_dx');
     if(!R('tr_disp'))
       add('E-P3-12', '離開急診去向', '請選擇病人離開急診的去向。', 'input[name=tr_disp]');
     if(tr_t_tq.checked && !/^\d{4}$/.test(V('tr_t_tqtime')))
@@ -1723,7 +1805,7 @@ function validate(){
     if(R('tr_e_exam') === '異常' && !V('tr_e_note'))
       add('E-P3-15', 'E 四肢及背部', '選「異常」時必須描述。', '#tr_e_note');
     if(tr_dx_other.checked && !V('tr_dx_other_txt'))
-      add('E-P3-16', '診断–其他說明', '急診暫定診断選「其他」時必須填寫說明。', '#tr_dx_other_txt');
+      add('E-P3-16', '診斷–其他說明', '急診暫定診斷選「其他」時必須填寫說明。', '#tr_dx_other_txt');
     if(R('tr_disp') === '其他' && !V('tr_disp_other'))
       add('E-P3-17', '去向–其他說明', '離開急診去向選「其他」時必須填寫說明。', '#tr_disp_other');
 
@@ -1905,6 +1987,7 @@ function buildRows(){
     ['第一頁','ARRIVAL_MODE',      '到院方式',                 g(isOHCA, R('arrive'))],
     ['第一頁','COMORBIDITY',       '病患共病',                 comorbid()],
     ['第一頁','MRS_BASELINE',      '日常生活功能 (mRS)',     V('s_mrs')],
+    ['第一頁','CPC_BASELINE',      '日常生活功能 (CPC)',     V('s_cpc')],
     ['第一頁','CA_TIME',           'Cardiac arrest time',  f_ca_unknown.checked ? V('f_ca_date') : tm('f_ca_date','f_ca_time')],
     ['第一頁','CA_TIME_UNCERTAIN', '時間不確定',             f_ca_unknown.checked?'Y':'N'],
     ['第一頁','CA_PLACE',          '發生地點',                 isIHCA ? R('place_i') : g(isOHCA, R('place'))],
@@ -1928,6 +2011,7 @@ function buildRows(){
     ['第二頁','CPR_STOP_TIME',     '停止心臟按摩時間',       tm('s_stop_date','s_stop_time')],
     ['第二頁','LOW_FLOW_MIN',      'Low flow time (分)',   V('s_lowflow')],
     ['第二頁','DEATH_DECLARED',    '是否宣布死亡',             YN(R('death'))],
+    ['第二頁','DEATH_TIME',        '死亡日期、時間',           g(R('death') === '是', tm('s_death_date','s_death_time'))],
     ['第二頁','ER_INITIAL_ETCO2',  '到ER後 initial EtCO2', V('s_etco2')],
     ['第二頁','SUSTAINED_ROSC',    'sustained ROSC (>20min)', g(R('death') !== '是', YN(R('rosc')))],
     ['第二頁','ECPR_USED',         '使用ECPR',                 g(R('death') !== '是', CB('s_ecpr'))],
@@ -1945,6 +2029,8 @@ function buildRows(){
     ['第二頁','PCPS_ACTIVATED',    '是否啟動PCPS',           YN(R('pcps'))],
     ['第二頁','PCI_PERFORMED',     '是否執行PCI',            YN(R('pci'))],
     ['第二頁','TEE_PERFORMED',     '是否執行TEE',            YN(R('tee'))],
+    /* ★ v5.9：三個值，「不適用」不能併進 N（沒量 ≠ 量了沒過 35），所以另寫 NA */
+    ['第二頁','CPR_DBP_GT35',      '壓胸時最佳 DBP > 35',     R('dbp35') === '不適用' ? 'NA' : YN(R('dbp35'))],
     ['第二頁','REMARK',            '補充說明',                 V('s_remark').replace(/\r?\n/g,' ')],
 
 

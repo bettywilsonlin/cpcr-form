@@ -57,7 +57,7 @@
 
 <h1>CPCR 表單 UI 控件語意對照表</h1>
 <div class="meta">
-  現行系統畫面（第一頁／第二頁） → UI Mockup v5.8　│　製表日期 2026-07-31　│　<b>2026-11-29 加註資訊室回覆</b><br>
+  現行系統畫面（第一頁／第二頁） → UI Mockup v5.8　│　製表日期 2026-07-31　│　<b>2026-11-29 加註資訊室回覆；同日 mockup 出 v5.9</b><br>
   對照依據：現行表單截圖　vs　<code>cpcr_form_mockup_v5_8.html</code>
 </div>
 
@@ -84,7 +84,7 @@
   <span class="tag t-wait">待確認</span> 還在來回
   <span class="tag t-diff">與本表不同</span> 定案結果跟這張表（mockup v5.8）原本寫的不一樣<br>
   ・<b>前提</b>：醫師簽章與 OHCA 通報是由「心肺復甦紀錄電子病歷」產生，這次改版不動電子病歷那一端。所以紀錄單上跟通報有關的題目，答案要能對應到通報既有的分類；醫師在畫面上勾的原始選項，紀錄單會另外完整保存。<br>
-  ・<b>標了「與本表不同」的列，以加註的定案為準</b>，不適用上面「一律以 mockup 為準」那句。mockup 本身還是 v5.8，還沒有照這些定案修改。<br>
+  ・<b>標了「與本表不同」的列，以加註的定案為準</b>。這張表的主體（每列上半）寫的是 v5.8；<b>mockup 已經照這些定案改成 v5.9</b>（<code>index.html</code>），新增的三個欄位見第六節（四）。<br>
   ・總表與「現行有、但這張表沒列到的項目」見<a href="#s6">第六節</a>。
 </div>
 
@@ -434,7 +434,7 @@
   <td><b>★ 換量表，不是只換位置：分級標準由 CPC 改為 mRS。</b>CPC 五級、mRS 0–6 共七級，無法一對一對映，欄位代碼因此另立為 MRS_BASELINE。<br><b>連帶修改：</b>TTM 排除條款中原「急救前已有失智或長期意識障礙(CPC ≧ 3)」一併改寫為敘述性文字（見 #39）。<br>另<b>由第二頁移到第一頁</b>右上「病患共病」區塊下方。語意明確化為<b>本次發病前</b>的基礎功能狀態。
       <div class="it"><span class="tag t-it">資訊室</span> mRS 會另外保存，過去記錄的 CPC 不會被覆蓋。改版後 CPC 還要不要填？<br>
       <span class="tag t-dr">醫師</span> mRS 和 CPC 都要填。<br>
-      <span class="tag t-diff">與本表不同</span> 不是「CPC 換成 mRS」，是<b>兩個量表並存</b>：新增 mRS（MRS_BASELINE），CPC 繼續填寫。mockup v5.8 沒有 CPC 欄位，位置與欄位代碼還沒定。</div></td>
+      <span class="tag t-diff">與本表不同</span> 不是「CPC 換成 mRS」，是<b>兩個量表並存</b>：新增 mRS（MRS_BASELINE），CPC 繼續填寫。<b>v5.9</b>：CPC 下拉放在第一頁 mRS 正下方，五級文字沿用現行系統，另加「不詳 / 無法評估」，必填（E-P1-18），欄位代碼 <code>CPC_BASELINE</code>。</div></td>
 </tr>
 
 </tbody>
@@ -481,7 +481,7 @@
   <td class="code">MRS_BASELINE</td>
   <td><span class="tag t-move">移位</span></td>
   <td>第二頁此列整列移除。<b>注意是換量表（CPC → mRS），不是單純搬家。</b>
-      <div class="it"><span class="tag t-diff">與本表不同</span> 定案為 mRS 與 CPC 都要填（見 #24）。CPC 留在第二頁原位還是跟 mRS 一起放第一頁，還沒定。</div></td>
+      <div class="it"><span class="tag t-diff">與本表不同</span> 定案為 mRS 與 CPC 都要填（見 #24）。<b>v5.9</b>：CPC 跟 mRS 一起放第一頁，第二頁此列仍然移除。</div></td>
 </tr>
 
 <tr>
@@ -719,7 +719,7 @@
   <td rowspan="3">右欄原 A-Line 三層群組整組刪除。
       <div class="it"><span class="tag t-it">資訊室</span> mockup 沒有提到這三項，請醫師逐項選保留、移除或只看舊資料。現行「壓胸時 DBP」的選項是 是／否／不適用，DBP 數值欄已停用。<br>
       <span class="tag t-dr">醫師</span> 只保留壓胸時 DBP。<br>
-      <span class="tag t-diff">與本表不同</span> <b>#43 壓胸時 DBP 保留</b>，不刪除；#41、#42（A-Line 置放、置放成功）不保留。mockup v5.8 沒有 DBP 欄位，位置與欄位代碼還沒定。</div></td>
+      <span class="tag t-diff">與本表不同</span> <b>#43 壓胸時 DBP 保留</b>，不刪除；#41、#42（A-Line 置放、置放成功）不保留。<b>v5.9</b>：第二頁右欄「是否執行TEE」之後，單選 是／否／不適用，不再受 A-Line 控制；選填、不檢核；欄位代碼 <code>CPR_DBP_GT35</code>（輸出 Y／N／NA／null）。</div></td>
 </tr>
 <tr class="del-row">
   <td class="n">42</td>
@@ -917,7 +917,7 @@
 <tr>
   <td>存檔前檢核</td>
   <td>無</td>
-  <td>共 58 條檢核（阻擋 48、提示 10）。錯誤代碼格式 <code>&lt;E|W&gt;-&lt;P1|P2|P3|SYS&gt;-&lt;序號&gt;</code>：E＝阻擋不可存檔、W＝提示可略過。除錯視窗每列可點，會自動跳頁並捲到該欄位、閃黃底標示。</td>
+  <td>共 58 條檢核（阻擋 48、提示 10）；<b>v5.9 為 60 條（阻擋 50、提示 10）</b>，新增 E-P1-18、E-P2-15。錯誤代碼格式 <code>&lt;E|W&gt;-&lt;P1|P2|P3|SYS&gt;-&lt;序號&gt;</code>：E＝阻擋不可存檔、W＝提示可略過。除錯視窗每列可點，會自動跳頁並捲到該欄位、閃黃底標示。</td>
 </tr>
 <tr>
   <td>自動計算欄位</td>
@@ -945,7 +945,7 @@
 <tr><td><span class="tag t-new">新增</span></td><td>6</td><td>2</td><td>60</td><td>68</td></tr>
 </tbody>
 </table>
-<div class="note">※ 第三頁 60 欄為整批新增，未列入前四類統計。改版後輸出欄位總數 114 欄（含基本資料 7 欄與輸出時間 1 欄）。<br>※ 以上是 mockup v5.8 的數字，<b>還沒有算進 2026-11 的定案</b>（CPC 續填、壓胸時 DBP／是否死亡／CPCR 時間／死亡日期時間保留）。等 mockup 改版後再重算。</div>
+<div class="note">※ 第三頁 60 欄為整批新增，未列入前四類統計。改版後輸出欄位總數 114 欄（含基本資料 7 欄與輸出時間 1 欄）。<br>※ 以上是 mockup v5.8 的數字。<b>v5.9 多三個欄位</b>（CPC_BASELINE、DEATH_TIME、CPR_DBP_GT35），輸出欄位總數 117 欄；#43 壓胸時 DBP 由「刪除」改為保留。</div>
 
 
 <!-- ============================ 資訊室回覆總表 ============================ -->
@@ -964,8 +964,8 @@
 <tr><td class="n">5</td><td>心跳停止原因與通報分類的對應</td><td>#40</td><td><span class="tag t-done">定案</span> <span class="tag t-wait">待確認</span></td><td>對應表定案，其他原因欄維持帶補充說明。Utstein 分類要顯示在哪張報表、哪個查閱畫面，還沒確認。</td></tr>
 <tr><td class="n">6</td><td>TTM 未執行原因與通報分類的對應</td><td>#38</td><td><span class="tag t-done">定案</span></td><td>通報一律歸「符合 exclusion criteria」，原始選項保存。</td></tr>
 <tr><td class="n">7</td><td>用了 AED 但沒有留下紀錄的個案</td><td>#17</td><td><span class="tag t-done">定案</span></td><td>不需要另外填寫。</td></tr>
-<tr><td class="n">8</td><td>現行有、mockup 沒有的項目</td><td>#41–#49、下表</td><td><span class="tag t-done">定案</span> <span class="tag t-diff">與本表不同</span></td><td>只保留：壓胸時 DBP、是否死亡、死亡日期時間、CPCR 時間。</td></tr>
-<tr><td class="n">—</td><td>第三頁檢核提示的簡體字</td><td>E-P3-07～E-P3-11</td><td><span class="tag t-done">定案</span></td><td>全部改成正體字，資訊室實作時處理。mockup v5.8 本身還沒改。</td></tr>
+<tr><td class="n">8</td><td>現行有、mockup 沒有的項目</td><td>#41–#49、下表</td><td><span class="tag t-done">定案</span> <span class="tag t-diff">與本表不同</span></td><td>只保留：壓胸時 DBP、是否死亡、死亡日期時間、CPCR 時間。其中「是否死亡」「CPCR 時間」醫師確認就是 mockup 既有的欄位，不另外新增（見下表）。</td></tr>
+<tr><td class="n">—</td><td>第三頁檢核提示的簡體字</td><td>E-P3-07～E-P3-11</td><td><span class="tag t-done">定案</span></td><td>全部改成正體字。mockup v5.9 已改（7 處）。</td></tr>
 </tbody>
 </table>
 
@@ -980,9 +980,9 @@
 <tbody>
 <tr><td>是否介入</td><td>Major transfusion protocol／Chest tube/Thoracotomy／Pericardiocentesis／FAST positive／以上皆無</td><td>不保留</td><td>mockup 第三頁（外傷）已經有 MTP、Thoracotomy、eFAST。</td></tr>
 <tr><td>插管類別</td><td>Endotracheal tube intubation／surgical airway／LMA／以上皆無</td><td>不保留</td><td></td></tr>
-<tr><td>是否死亡</td><td>是／否(死亡)</td><td><b>保留</b></td><td>資訊室註記：跟 #28「是否宣布死亡」意思相近。</td></tr>
-<tr><td>CPCR 時間</td><td>時間</td><td><b>保留</b></td><td></td></tr>
-<tr><td>死亡日期、時間</td><td>日期＋時間</td><td><b>保留</b></td><td>資訊室註記：死亡診斷書還沒開立時，通報靠這一項帶出死亡時間。</td></tr>
+<tr><td>是否死亡</td><td>是／否(死亡)</td><td><b>保留</b></td><td>醫師確認：跟 #28「CPCR停止以後，病患是否宣布死亡」是同一題（<code>DEATH_DECLARED</code>），不另外新增欄位。</td></tr>
+<tr><td>CPCR 時間</td><td>時間</td><td><b>保留</b></td><td>醫師確認：就是 mockup 既有的 CPCR 時間欄位（#12 CPCR started time／#27 停止心臟按摩時間），不另外新增欄位。</td></tr>
+<tr><td>死亡日期、時間</td><td>日期＋時間</td><td><b>保留</b></td><td>資訊室註記：死亡診斷書還沒開立時，通報靠這一項帶出死亡時間。<b>v5.9</b>：第二頁「是否宣布死亡」選「是」才展開，必填（E-P2-15），欄位代碼 <code>DEATH_TIME</code>。</td></tr>
 </tbody>
 </table>
 <div class="note">※ 「不保留」的項目要直接移除，還是不再填寫但查閱舊紀錄時仍顯示，醫師沒有指定。</div>
@@ -996,6 +996,19 @@
 <tr><td>AED/Monitor use 現行畫面已經有這一題，改版時照 mockup 調整連動。</td></tr>
 </tbody>
 </table>
+
+<h3>（四）mockup v5.9 相對 v5.8 新增的欄位</h3>
+<table>
+<thead>
+<tr><th style="width:16%">控件名稱</th><th style="width:8%">頁面</th><th style="width:26%">型別／選項</th><th style="width:13%">欄位代碼</th><th style="width:11%">檢核</th><th>備註</th></tr>
+</thead>
+<tbody>
+<tr class="new-row"><td>日常生活功能 (CPC)</td><td>第一頁</td><td>下拉　CPC1–CPC5（文字沿用現行系統）／不詳</td><td class="code">CPC_BASELINE</td><td>必填<br>E-P1-18</td><td>放在 mRS 正下方，同樣指本次發病前的狀態。與 mRS 並存，不互相換算。</td></tr>
+<tr class="new-row"><td>死亡日期、時間</td><td>第二頁</td><td>日期 ＋ 時間四碼</td><td class="code">DEATH_TIME</td><td>宣布死亡＝是 時必填<br>E-P2-15</td><td>「是否宣布死亡」選「是」才就地展開。選「否」或未選時隱藏，輸出 null；由「是」改回「否」時清空。</td></tr>
+<tr class="new-row"><td>壓胸時DBP&gt;35</td><td>第二頁</td><td>單選　是／否／不適用</td><td class="code">CPR_DBP_GT35</td><td>不檢核</td><td>輸出 Y／N／NA，未填為 null。宣布死亡時不鎖定。不再受 A-Line 置放控制（A-Line 兩題不保留）。</td></tr>
+</tbody>
+</table>
+<div class="note">※ v5.9 沒有動的：OHCA 到院時首次心律與有無脈搏（#30）、Utstein 分類的報表與查閱畫面（#40），這兩題還在跟資訊室確認。</div>
 
 <script>
 /* 把畫面上的兩張主表轉成 CSV，方便資訊室直接開 Excel 對照 */
